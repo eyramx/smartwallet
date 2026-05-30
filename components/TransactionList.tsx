@@ -1,9 +1,8 @@
 import { CategoryIcon } from "@/components/CategoryIcon";
-import { DELETE_TRANSACTION } from "@/lib/TransactionService";
-import { useMutation } from "@apollo/client";
+import { TransactionCard } from "@/components/TransactionCard";
+import { useTransaction } from "@/contexts/TransactionContext";
 import { Trash2 } from "lucide-react-native";
-import React from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, StyleSheet, TouchableOpacity } from "react-native";
 import { Swipeable } from "react-native-gesture-handler";
 
 interface Transaction {
@@ -28,14 +27,7 @@ export const TransactionItem = ({
   transaction,
   onDelete,
 }: TransactionItemProps) => {
-  const [deleteTransaction] = useMutation(DELETE_TRANSACTION, {
-    onCompleted: () => {
-      if (onDelete) onDelete();
-    },
-    onError: (error) => {
-      Alert.alert("Error", error.message);
-    },
-  });
+  const { deleteTransaction } = useTransaction();
 
   const handleDelete = (id: string) => {
     Alert.alert(
@@ -49,73 +41,68 @@ export const TransactionItem = ({
         {
           text: "Delete",
           style: "destructive",
-          onPress: () => {
-            deleteTransaction({ variables: { id } });
+          onPress: async () => {
+            try {
+              await deleteTransaction(id);
+              if (onDelete) onDelete();
+            } catch (error: unknown) {
+              const msg =
+                error instanceof Error ? error.message : "Failed to delete";
+              Alert.alert("Error", msg);
+            }
           },
         },
       ],
     );
   };
 
-  const renderRightActions = (id: string) => {
-    return (
-      <TouchableOpacity
-        onPress={() => handleDelete(id)}
-        style={styles.deleteButton}
-      >
-        {/* @ts-ignore */}
-        <Trash2 size={24} color="#fff" />
-      </TouchableOpacity>
-    );
-  };
+  const renderRightActions = () => (
+    <TouchableOpacity
+      onPress={() => handleDelete(transaction.id)}
+      style={styles.deleteButton}
+    >
+      <Trash2 size={22} color="#fff" />
+    </TouchableOpacity>
+  );
+
+  const d = new Date(transaction.date);
 
   return (
-    <Swipeable renderRightActions={() => renderRightActions(transaction.id)}>
-      <View className="flex-row items-center justify-between p-4 bg-white mb-2 rounded-2xl mx-4 shadow-sm">
-        <View className="flex-row items-center flex-1">
-          <View
-            className="w-12 h-12 rounded-xl items-center justify-center mr-4"
-            style={{
-              backgroundColor: transaction.category?.color || "#3b82f6",
-            }}
-          >
-            <CategoryIcon iconName={transaction.category?.icon} />
-          </View>
-          <View className="flex-1">
-            <Text className="text-text-dark font-bold text-base">
-              {transaction.description}
-            </Text>
-            <Text className="text-text-gray text-xs">
-              {transaction.category?.name || "Uncategorized"} •{" "}
-              {new Date(transaction.date).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </Text>
-          </View>
-        </View>
-        <Text
-          className={`font-bold text-base ${
-            transaction.category?.type === "expense"
-              ? "text-red-500"
-              : "text-green-500"
-          }`}
-        >
-          {transaction.category?.type === "expense" ? "-" : "+"}
-          GH₵{Number(transaction.amount).toFixed(2)}
-        </Text>
-      </View>
+    <Swipeable renderRightActions={renderRightActions}>
+      <TransactionCard
+        className="mb-2"
+        icon={
+          <CategoryIcon
+            iconName={transaction.category.icon}
+            size={26}
+            color="#FFFFFF"
+          />
+        }
+        iconBg={transaction.category?.color ?? "#64748b"}
+        title={transaction.description}
+        category={transaction.category?.name ?? "Uncategorized"}
+        walletName={(transaction as { wallet?: { name?: string } }).wallet?.name}
+        amount={transaction.amount}
+        type={
+          transaction.category?.type === "income" ? "income" : "expense"
+        }
+        date={d.toLocaleDateString()}
+        time={d.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })}
+      />
     </Swipeable>
   );
 };
 
 const styles = StyleSheet.create({
   deleteButton: {
+    flex: 1,
     backgroundColor: "#ef4444",
     justifyContent: "center",
     alignItems: "center",
-    width: 80,
-    height: "100%",
+    width: 76,
     marginBottom: 8,
     borderTopRightRadius: 16,
     borderBottomRightRadius: 16,

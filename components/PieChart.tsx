@@ -19,13 +19,23 @@ export const PieChart: React.FC<PieChartProps> = ({
   className,
 }) => {
   const total = data.reduce((sum, item) => sum + item.value, 0);
+
+  if (data.length === 0 || total <= 0) {
+    return (
+      <View className={cn("items-center py-6", className)}>
+        <Text className="max-w-xs px-4 text-center text-sm text-text-gray dark:text-dark-text-secondary">
+          No expense breakdown for this period.
+        </Text>
+      </View>
+    );
+  }
+
   let currentAngle = -90; // Start from top
 
   return (
     <View className={cn("items-center", className)}>
       <View style={{ width: size, height: size, position: "relative" }}>
         {data.map((item, index) => {
-          const percentage = (item.value / total) * 100;
           const angle = (item.value / total) * 360;
           const endAngle = currentAngle + angle;
 

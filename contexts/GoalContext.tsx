@@ -1,11 +1,5 @@
-import {
-    ADD_GOAL,
-    DELETE_GOAL,
-    GET_GOALS,
-    UPDATE_GOAL_CONTRIBUTION,
-} from "@/lib/GoalService";
-import { useMutation, useQuery } from "@apollo/client";
-import { useUserData } from "@nhost/react";
+import { useUserData } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
 import React, { createContext, useContext, useMemo } from "react";
 
 export interface FinancialGoal {
@@ -13,7 +7,7 @@ export interface FinancialGoal {
   name: string;
   targetAmount: number;
   currentAmount: number;
-  deadline: Date;
+  deadline: Date | null;
   category: string;
   color: string;
   icon: string;
@@ -33,27 +27,64 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const user = useUserData();
+  const [goalsRaw, setGoalsRaw] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
 
-  const { data, loading, refetch } = useQuery(GET_GOALS, {
-    variables: { user_id: user?.id },
-    skip: !user,
-  });
+  const fetchGoals = React.useCallback(async () => {
+    if (!user) {
+      setGoalsRaw([]);
+      setLoading(false);
+      return;
+    }
 
-  const [addGoalMutation] = useMutation(ADD_GOAL, {
-    onCompleted: () => refetch(),
-  });
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("financial_goals")
+      .select("id, name, target_amount, current_amount, deadline, category, color, icon")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
 
-  const [updateGoalMutation] = useMutation(UPDATE_GOAL_CONTRIBUTION, {
-    onCompleted: () => refetch(),
-  });
+    if (error) {
+      console.error("Failed to fetch goals:", error);
+      setLoading(false);
+      return;
+    }
 
-  const [deleteGoalMutation] = useMutation(DELETE_GOAL, {
-    onCompleted: () => refetch(),
-  });
+    setGoalsRaw(data ?? []);
+    setLoading(false);
+  }, [user]);
 
-  const goals = useMemo(() => {
-    if (!data?.financial_goals) return [];
-    return data.financial_goals.map(
+  React.useEffect(() => {
+    fetchGoals();
+  }, [fetchGoals]);
+
+  React.useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel(`financial-goals-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "financial_goals",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          fetchGoals();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, fetchGoals]);
+
+  const goals: FinancialGoal[] = useMemo(() => {
+    if (!goalsRaw) return [];
+    return goalsRaw.map(
       (g: {
         id: string;
         name: string;
@@ -64,45 +95,51 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({
         color: string;
         icon: string;
       }) => ({
-        ...g,
+        id: g.id,
+        name: g.name,
         targetAmount: parseFloat(g.target_amount),
         currentAmount: parseFloat(g.current_amount),
         deadline: g.deadline ? new Date(g.deadline) : null,
+        category: g.category,
+        color: g.color,
+        icon: g.icon,
       }),
     );
-  }, [data]);
+  }, [goalsRaw]);
 
   const addGoal = async (goal: Omit<FinancialGoal, "id" | "currentAmount">) => {
     if (!user) return;
-    await addGoalMutation({
-      variables: {
-        name: goal.name,
-        target_amount: goal.targetAmount,
-        deadline: goal.deadline?.toISOString(),
-        category: goal.category,
-        color: goal.color,
-        icon: goal.icon,
-        user_id: user.id,
-      },
+    const { error } = await supabase.from("financial_goals").insert({
+      name: goal.name,
+      target_amount: goal.targetAmount,
+      deadline: goal.deadline?.toISOString() ?? null,
+      category: goal.category,
+      color: goal.color,
+      icon: goal.icon,
+      user_id: user.id,
     });
+    if (error) throw error;
   };
 
   const contributeToGoal = async (id: string, amount: number) => {
     const goal = goals.find((g) => g.id === id);
     if (!goal) return;
 
-    await updateGoalMutation({
-      variables: {
-        id,
-        current_amount: goal.currentAmount + amount,
-      },
-    });
+    const { error } = await supabase
+      .from("financial_goals")
+      .update({ current_amount: goal.currentAmount + amount })
+      .eq("id", id)
+      .eq("user_id", user?.id ?? "");
+    if (error) throw error;
   };
 
   const deleteGoal = async (id: string) => {
-    await deleteGoalMutation({
-      variables: { id },
-    });
+    const { error } = await supabase
+      .from("financial_goals")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user?.id ?? "");
+    if (error) throw error;
   };
 
   return (

@@ -1,8 +1,8 @@
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { useSignInEmailPassword } from "@/lib/auth";
 import { useRouter } from "expo-router";
-import { Fingerprint } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Alert,
     ScrollView,
@@ -16,31 +16,38 @@ export default function LoginScreen() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const { signInEmailPassword, isLoading, isSuccess, isError, error } =
+    useSignInEmailPassword();
 
-  // TODO: Replace with real Nhost auth when backend is ready
   const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert("Error", "Please enter both email and password");
       return;
     }
 
-    setIsLoading(true);
-
-    // Mock authentication - accept "admin"/"admin"
-    setTimeout(() => {
-      if (email === "admin" && password === "admin") {
-        setIsLoading(false);
-        router.replace("/(tabs)");
-      } else {
-        setIsLoading(false);
-        Alert.alert(
-          "Login Failed",
-          "Invalid credentials. Use email: admin, password: admin",
-        );
-      }
-    }, 500); // Simulate network delay
+    try {
+      await signInEmailPassword(email, password);
+    } catch (err) {
+      console.error("Login error:", err);
+      Alert.alert("Login Failed", "An unexpected error occurred");
+    }
   };
+
+  useEffect(() => {
+    if (isSuccess) {
+      router.replace("/(tabs)");
+    }
+  }, [isSuccess, router]);
+
+  useEffect(() => {
+    if (isError) {
+      const rawMessage = error?.message || "";
+      Alert.alert(
+        "Login Failed",
+        rawMessage || "Invalid email or password",
+      );
+    }
+  }, [isError, error, router]);
 
   return (
     <View className="flex-1 bg-white dark:bg-dark-bg">
@@ -62,7 +69,7 @@ export default function LoginScreen() {
         <View className="mb-6">
           <Input
             label="Email"
-            placeholder="example@example.com"
+            placeholder="you@example.com"
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -97,36 +104,12 @@ export default function LoginScreen() {
             loading={isLoading}
             className="mt-4 mb-8"
           />
-
-          {/* Fingerprint / Biometric */}
-          <View className="items-center mb-8">
-            <Text className="text-text-dark/60 dark:text-dark-text-secondary mb-4 font-medium">
-              Use Fingerprint To Access
-            </Text>
-            <TouchableOpacity className="bg-secondary/50 dark:bg-dark-surface p-4 rounded-full">
-              <Fingerprint size={32} color="#02C38E" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Divider or "Or" (not explicitly asked but common, skipping for now based on strict design list) */}
-
-          {/* Social Login */}
-          <View className="flex-row justify-center space-x-6 mb-8 gap-6">
-            {/* Facebook Placeholder */}
-            <TouchableOpacity className="w-12 h-12 rounded-full border border-gray-200 items-center justify-center">
-              <Text className="font-bold text-blue-600 text-xl">f</Text>
-            </TouchableOpacity>
-            {/* Google Placeholder */}
-            <TouchableOpacity className="w-12 h-12 rounded-full border border-gray-200 items-center justify-center">
-              <Text className="font-bold text-red-500 text-xl">G</Text>
-            </TouchableOpacity>
-          </View>
         </View>
 
         {/* Sign Up Link */}
         <View className="flex-1 justify-end items-center mb-4">
           <Text className="text-text-gray dark:text-dark-text-secondary">
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Text
               onPress={() => router.push("/(auth)/sign-up")}
               className="text-primary dark:text-dark-primary font-bold"

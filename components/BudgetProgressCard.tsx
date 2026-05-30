@@ -1,8 +1,10 @@
+import { usePreferences } from "@/contexts/PreferencesContext";
 import { AlertCircle } from "lucide-react-native";
 import React from "react";
 import { Text, View } from "react-native";
 
 import { Budget } from "@/contexts/BudgetContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { cn } from "@/lib/utils";
 
 interface BudgetProgressCardProps {
@@ -14,6 +16,7 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
   budget,
   className,
 }) => {
+  const { preferences } = usePreferences();
   const percentage = Math.min((budget.spent / budget.amount) * 100, 100);
   const isOverBudget = budget.spent > budget.amount;
   const isNearLimit = percentage >= budget.alertThreshold;
@@ -44,10 +47,10 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
       {/* Amount */}
       <View className="mb-2 flex-row items-baseline justify-between">
         <Text className="text-2xl font-bold text-text-dark dark:text-dark-text">
-          GH₵{budget.spent.toFixed(2)}
+          {formatCurrency(budget.spent, preferences.currency)}
         </Text>
         <Text className="text-sm text-text-gray dark:text-dark-text-secondary">
-          of GH₵{budget.amount.toFixed(2)}
+          of {formatCurrency(budget.amount, preferences.currency)}
         </Text>
       </View>
 
@@ -61,18 +64,19 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
 
       {/* Status */}
       <View className="mt-2 flex-row items-center justify-between">
-        <Text className="text-xs text-text-gray">
+        <Text className="text-xs text-text-gray dark:text-dark-text-secondary">
           {percentage.toFixed(0)}% used
         </Text>
-        <Text className="text-xs text-text-gray">
-          GH₵{(budget.amount - budget.spent).toFixed(2)} remaining
+        <Text className="text-xs text-text-gray dark:text-dark-text-secondary">
+          {formatCurrency(budget.amount - budget.spent, preferences.currency)}{" "}
+          remaining
         </Text>
       </View>
 
       {isOverBudget && (
         <Text className="mt-2 text-xs text-red-500">
-          You've exceeded your budget by GH₵
-          {(budget.spent - budget.amount).toFixed(2)}
+          You&apos;ve exceeded your budget by{" "}
+          {formatCurrency(budget.spent - budget.amount, preferences.currency)}
         </Text>
       )}
     </View>

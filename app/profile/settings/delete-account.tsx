@@ -1,23 +1,86 @@
+import { useSignOut } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ArrowLeft, Bell, Eye, EyeOff } from "lucide-react-native";
 import { useState } from "react";
-import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import {
+    Alert,
+    Modal,
+    ScrollView,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
 
 export default function DeleteAccountScreen() {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { signOut } = useSignOut();
 
   const handleDeleteAccount = () => {
+    if (!password) {
+      Alert.alert("Error", "Please enter your password to confirm deletion");
+      return;
+    }
     setShowConfirmModal(true);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     setShowConfirmModal(false);
-    // TODO: Implement account deletion
-    router.replace("/welcome");
+    setIsLoading(true);
+
+    try {
+      // Verify password by attempting re-authentication
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user?.email) {
+        Alert.alert("Error", "Unable to verify user");
+        setIsLoading(false);
+        return;
+      }
+
+      // Attempt to verify credentials before deletion
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password,
+      });
+      if (signInError) {
+        throw signInError;
+      }
+
+      // Requires a Postgres function named delete_my_account that removes
+      // app data and deletes/deactivates the auth user with security definer.
+      const { error: deleteError } = await supabase.rpc("delete_my_account");
+      if (deleteError) {
+        throw deleteError;
+      }
+
+      // Sign out and redirect
+      await signOut();
+      Alert.alert(
+        "Account Deleted",
+        "Your account has been permanently deleted.",
+        [
+          {
+            text: "OK",
+            onPress: () => router.replace("/welcome"),
+          },
+        ],
+      );
+    } catch (error) {
+      console.error("Account deletion error:", error);
+      Alert.alert(
+        "Error",
+        "Failed to delete account. Please check your password and try again.",
+      );
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -71,9 +134,14 @@ export default function DeleteAccountScreen() {
         {/* Password Input */}
         <View className="mb-8">
           <View className="flex-row items-center bg-white/50 dark:bg-dark-surface rounded-2xl px-4">
-            <Text className="flex-1 text-text-dark dark:text-dark-text text-2xl tracking-widest py-4">
-              {showPassword ? password : "••••••••"}
-            </Text>
+            <TextInput
+              className="flex-1 text-text-dark dark:text-dark-text text-2xl tracking-widest py-4"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="••••••••"
+              placeholderTextColor="#A8C5BC"
+              secureTextEntry={!showPassword}
+            />
             <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
               {showPassword ? (
                 <EyeOff size={20} color="#A8C5BC" />
@@ -86,11 +154,12 @@ export default function DeleteAccountScreen() {
 
         {/* Delete Account Button */}
         <TouchableOpacity
-          className="bg-primary rounded-full py-4 mb-4"
+          className="bg-primary rounded-full py-4 mb-4 opacity-100"
           onPress={handleDeleteAccount}
+          disabled={isLoading}
         >
           <Text className="text-white text-center font-semibold text-base">
-            Yes, Delete Account
+            {isLoading ? "Processing..." : "Yes, Delete Account"}
           </Text>
         </TouchableOpacity>
 
@@ -131,11 +200,12 @@ export default function DeleteAccountScreen() {
 
             {/* Yes, Delete Account Button */}
             <TouchableOpacity
-              className="bg-primary rounded-full py-4 mb-3"
+              className="bg-primary rounded-full py-4 mb-3 opacity-100"
               onPress={confirmDelete}
+              disabled={isLoading}
             >
               <Text className="text-white text-center font-semibold text-base">
-                Yes, Delete Account
+                {isLoading ? "Deleting..." : "Yes, Delete Account"}
               </Text>
             </TouchableOpacity>
 

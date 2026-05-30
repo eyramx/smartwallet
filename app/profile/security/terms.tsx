@@ -12,116 +12,114 @@ export default function TermsScreen() {
     <View className="flex-1 bg-primary dark:bg-dark-primary">
       <StatusBar style="light" />
 
-      {/* Header */}
-      <View className="pt-12 pb-6 px-6 flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between px-6 pb-6 pt-12">
         <TouchableOpacity onPress={() => router.back()}>
           <ArrowLeft size={24} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-text-dark dark:text-white text-xl font-bold">
-          Terms And Conditions
+        <Text className="text-xl font-bold text-text-dark dark:text-white">
+          Terms & conditions
         </Text>
         <TouchableOpacity
           onPress={() => router.push("/notifications")}
-          className="w-10 h-10 bg-white dark:bg-dark-surface rounded-full items-center justify-center"
+          className="h-10 w-10 items-center justify-center rounded-full bg-white dark:bg-dark-surface"
         >
           <Bell size={20} color="#1A3B34" />
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1 bg-secondary dark:bg-dark-bg rounded-t-3xl px-6 pt-8">
-        <Text className="text-text-dark dark:text-dark-text text-xl font-bold mb-4">
-          Est Fugiat Assumenda Aut Reprehenderit
+      <ScrollView className="flex-1 rounded-t-3xl bg-secondary px-6 pt-8 dark:bg-dark-bg">
+        <Text className="mb-4 text-xl font-bold text-text-dark dark:text-dark-text">
+          FinWise terms of use
         </Text>
 
-        <Text className="text-text-dark dark:text-dark-text text-sm leading-6 mb-4">
-          Lorem ipsum dolor sit amet. Et odio officia aut voluptate internos est
-          omnis vitae ut architecto sunt non tenetur ut vel asperitate Quo ab
-          asperiatur facere et consectetur ipsum et facere corrupti est
-          asperiatur facere. Est fugiat assumenda aut reprehenderit voluptatem
-          sed.
+        <Text className="mb-4 text-sm leading-6 text-text-dark dark:text-dark-text">
+          By using FinWise (&quot;the app&quot;), you agree to these terms. If you do not agree,
+          do not use the app.
         </Text>
 
-        <Text className="text-text-dark text-sm leading-6 mb-2">
-          1. Ea voluptates omnis aut sequi sequi.
+        <Text className="mb-2 text-sm font-semibold text-text-dark dark:text-dark-text">
+          1. What we provide
         </Text>
-        <Text className="text-text-dark text-sm leading-6 mb-2">
-          2. Est dolore in cliquid ducimus et qutem repellendus.
-        </Text>
-        <Text className="text-text-dark text-sm leading-6 mb-2">
-          3. Aut ipsum Quis qui porro quasi aut minus placeat!
-        </Text>
-        <Text className="text-text-dark text-sm leading-6 mb-4">
-          4. Sit consequatur neque non vitae facere.
+        <Text className="mb-4 text-sm leading-6 text-text-dark dark:text-dark-text">
+          FinWise helps you record expenses, budgets, goals, and recurring items. Insights and AI
+          responses are informational only — they are not financial, legal, or tax advice.
         </Text>
 
-        <Text className="text-text-dark text-sm leading-6 mb-4">
-          Aut quidem accusantium nam alias autem eum officiis placeat et omnis
-          autem id officiis perspiciatis qui corrupti officia eum aliquid cum
-          providt nit. Eum voluptas error et optio dolorum cum molestiae nobis
-          et odit molestiae quo magnam impedit sed fugiat nihil nihil vitae.
+        <Text className="mb-2 text-sm font-semibold text-text-dark dark:text-dark-text">
+          2. Your account
+        </Text>
+        <Text className="mb-4 text-sm leading-6 text-text-dark dark:text-dark-text">
+          You are responsible for keeping your login credentials secure and for activity under your
+          account. Notify us through Help & support if you suspect unauthorized access.
         </Text>
 
-        <View className="mb-4">
-          <Text className="text-text-dark text-sm leading-6 mb-1">
-            • Aut fuga sequi eum voluptatibus providerit.
-          </Text>
-          <Text className="text-text-dark text-sm leading-6 mb-1">
-            • Eos consequuntur voluptas vel amet eaque aut dignissimos velit.
-          </Text>
-        </View>
-
-        <Text className="text-text-dark text-sm leading-6 mb-4">
-          Vel exercitationem quam vel eligendi rerum At harum obbcaecati et
-          nostrum beatae? Ea accusantium dolores qui nam aliquam nemo ipsa qui
-          enim autem At corporis sunt. Aut odit quisquam est reprehenderit
-          itaque fuga accusantium dolor qui neque repellat.
+        <Text className="mb-2 text-sm font-semibold text-text-dark dark:text-dark-text">
+          3. Data & privacy
+        </Text>
+        <Text className="mb-4 text-sm leading-6 text-text-dark dark:text-dark-text">
+          Your data is processed to operate the features you use (sync, backups, AI assistant).
+          Use only accurate information you are entitled to enter. Do not misuse the service or
+          attempt to access others&apos; data.
         </Text>
 
-        <Text className="text-text-dark text-sm leading-6 mb-2">
-          Read the terms and conditions in more detail at
+        <Text className="mb-2 text-sm font-semibold text-text-dark dark:text-dark-text">
+          4. Acceptable use
         </Text>
-        <Text className="text-primary text-sm font-semibold mb-6">
-          www.finwiseapp.de
+        <Text className="mb-4 text-sm leading-6 text-text-dark dark:text-dark-text">
+          Do not reverse engineer, overload, or interfere with the app or its backend except as
+          allowed by law. We may suspend access that violates these terms or poses risk to users.
         </Text>
 
-        {/* Checkbox */}
+        <Text className="mb-2 text-sm font-semibold text-text-dark dark:text-dark-text">
+          5. Limitation of liability
+        </Text>
+        <Text className="mb-4 text-sm leading-6 text-text-dark dark:text-dark-text">
+          To the fullest extent permitted by law, FinWise is provided &quot;as is&quot; without
+          warranties of any kind. We are not liable for losses arising from reliance on summaries,
+          charts, or assistant replies.
+        </Text>
+
+        <Text className="mb-2 text-sm font-semibold text-text-dark dark:text-dark-text">
+          6. Changes
+        </Text>
+        <Text className="mb-6 text-sm leading-6 text-text-dark dark:text-dark-text">
+          We may update these terms. Continued use after changes means you accept the updated terms.
+          For questions, use Help & FAQ or Support in the app.
+        </Text>
+
         <TouchableOpacity
           onPress={() => setAccepted(!accepted)}
-          className="flex-row items-center mb-6"
+          className="mb-6 flex-row items-center"
           activeOpacity={0.7}
         >
           <View
-            className={`w-6 h-6 rounded border-2 mr-3 items-center justify-center ${
+            className={`mr-3 h-6 w-6 items-center justify-center rounded border-2 ${
               accepted
-                ? "bg-primary border-primary"
-                : "bg-transparent border-text-dark"
+                ? "border-primary bg-primary"
+                : "border-text-dark bg-transparent dark:border-dark-text"
             }`}
           >
-            {accepted && <Text className="text-white font-bold">✓</Text>}
+            {accepted ? <Text className="font-bold text-white">✓</Text> : null}
           </View>
-          <Text className="text-text-dark text-sm flex-1">
-            I accept all the terms and conditions
+          <Text className="flex-1 text-sm text-text-dark dark:text-dark-text">
+            I have read and accept these terms
           </Text>
         </TouchableOpacity>
 
-        {/* Accept Button */}
         <TouchableOpacity
-          className={`rounded-full py-4 mb-8 ${
-            accepted ? "bg-primary" : "bg-gray-300"
-          }`}
+          className={`mb-8 rounded-full py-4 ${accepted ? "bg-primary" : "bg-gray-300"}`}
           onPress={() => accepted && router.back()}
           disabled={!accepted}
         >
           <Text
-            className={`text-center font-semibold text-base ${
+            className={`text-center text-base font-semibold ${
               accepted ? "text-white" : "text-gray-500"
             }`}
           >
-            Accept
+            Continue
           </Text>
         </TouchableOpacity>
 
-        {/* Bottom Spacing */}
         <View className="h-24" />
       </ScrollView>
     </View>

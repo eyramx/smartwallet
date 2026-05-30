@@ -1,6 +1,7 @@
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
-import { useSignUpEmailPassword } from "@nhost/react";
+import { useSignUpEmailPassword } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -11,8 +12,6 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-
-import { nhost } from "@/lib/nhost";
 
 export default function SignUpScreen() {
   const router = useRouter();
@@ -25,17 +24,14 @@ export default function SignUpScreen() {
     confirmPassword: "",
   });
 
-  const { signUpEmailPassword, isLoading, isSuccess, isError, error } =
-    useSignUpEmailPassword();
+  const { signUpEmailPassword, isLoading } = useSignUpEmailPassword();
 
   // Sign out on mount to ensure clean state
   useEffect(() => {
-    nhost.auth.signOut();
+    supabase.auth.signOut();
   }, []);
 
   const handleSignUp = async () => {
-    console.log("Sign Up button pressed");
-    console.log("Sign Up Form Data:", JSON.stringify(formData, null, 2));
     const { fullName, email, password, confirmPassword, mobile } = formData;
 
     if (!email || !password || !fullName) {
@@ -53,25 +49,17 @@ export default function SignUpScreen() {
     }
 
     try {
-      console.log("Calling signUpEmailPassword...");
       const result = await signUpEmailPassword(email, password, {
         displayName: fullName,
         metadata: { mobile },
       });
-      console.log(
-        "signUpEmailPassword result:",
-        JSON.stringify(result, null, 2),
-      );
 
-      // Handle "already-signed-in" specifically if it returns a session (user is present)
-      // We cast to any because the type definition might not reflect that error and user can coexist in this specific legacy/edge case
-      const resultAny = result as any;
-      if (
-        resultAny.error &&
-        resultAny.error.error === "already-signed-in" &&
-        resultAny.user
-      ) {
-        console.log("User already signed in, treating as success.");
+      if (result.error) {
+        Alert.alert("Sign Up Error", result.error.message);
+        return;
+      }
+
+      if (result.session) {
         Alert.alert(
           "Success",
           "Account created successfully! Let's set up your wallet.",
@@ -82,47 +70,23 @@ export default function SignUpScreen() {
             },
           ],
         );
-        return;
-      }
-
-      if (result.error) {
-        console.error("Result contained error:", result.error);
-        Alert.alert("Sign Up Error", result.error.message);
+      } else {
+        Alert.alert(
+          "Verify Your Email",
+          "We sent you a verification link. Please confirm your email, then log in.",
+          [
+            {
+              text: "Go to Login",
+              onPress: () => router.replace("/(auth)/login"),
+            },
+          ],
+        );
       }
     } catch (err) {
       console.error("signUpEmailPassword caught error:", err);
       Alert.alert("Error", "An unexpected error occurred during sign up.");
     }
   };
-
-  useEffect(() => {
-    if (isSuccess) {
-      console.log("Success detected, showing alert");
-      Alert.alert(
-        "Success",
-        "Account created successfully! Let's set up your wallet.",
-        [
-          {
-            text: "Continue",
-            onPress: () => router.replace("/(tabs)"),
-          },
-        ],
-      );
-    }
-    if (isError) {
-      // If error is "already-signed-in", we might not need to show an alert if we handled it in handleSignUp
-      // But the hook state `isError` will still be true.
-      // We can check the error object here too but it might be redundant.
-      // Let's rely on handleSignUp for the specific bypass logic.
-      if (error?.error === "already-signed-in") return;
-
-      console.error("Sign up error details:", error);
-      Alert.alert(
-        "Sign Up Failed",
-        error?.message || "An unknown error occurred",
-      );
-    }
-  }, [isSuccess, isError, error]);
 
   return (
     <View className="flex-1 bg-white dark:bg-dark-bg">
@@ -144,7 +108,7 @@ export default function SignUpScreen() {
         <View className="mb-6">
           <Input
             label="Full Name"
-            placeholder="John Doe"
+            placeholder="First and last name"
             value={formData.fullName}
             onChangeText={(text) =>
               setFormData((prev) => ({ ...prev, fullName: text }))
@@ -153,7 +117,7 @@ export default function SignUpScreen() {
 
           <Input
             label="Email"
-            placeholder="example@example.com"
+            placeholder="you@example.com"
             value={formData.email}
             onChangeText={(text) =>
               setFormData((prev) => ({ ...prev, email: text }))
@@ -164,7 +128,7 @@ export default function SignUpScreen() {
 
           <Input
             label="Mobile Number"
-            placeholder="+ 123 456 789"
+            placeholder="Include country code"
             value={formData.mobile}
             onChangeText={(text) =>
               setFormData((prev) => ({ ...prev, mobile: text }))

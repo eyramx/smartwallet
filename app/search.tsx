@@ -1,3 +1,4 @@
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { TransactionCard } from "@/components/TransactionCard";
 import { useCategory } from "@/contexts/CategoryContext";
 import {
@@ -41,10 +42,6 @@ export default function SearchScreen() {
         category: selectedCategory || undefined,
         type: reportType,
       });
-
-  const handleApplyFilters = () => {
-    setFilterModalVisible(false);
-  };
 
   const handleClearFilters = () => {
     setSelectedCategory("");
@@ -185,11 +182,24 @@ export default function SearchScreen() {
               {results.map((transaction) => (
                 <TransactionCard
                   key={transaction.id}
+                  icon={
+                    <CategoryIcon
+                      iconName={transaction.category.icon}
+                      size={26}
+                      color="#FFFFFF"
+                    />
+                  }
+                  iconBg={transaction.category.color}
                   title={transaction.description}
                   amount={transaction.amount}
-                  date={transaction.date.toLocaleDateString()}
-                  category={transaction.category}
-                  type={transaction.type}
+                  date={new Date(transaction.date).toLocaleDateString()}
+                  time={new Date(transaction.date).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                  category={transaction.category.name}
+                  type={transaction.category.type}
+                  walletName={transaction.wallet?.name}
                 />
               ))}
             </View>

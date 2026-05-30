@@ -2,6 +2,8 @@ import { Button } from "@/components/Button";
 import { GoalCard } from "@/components/GoalCard";
 import { Input } from "@/components/Input";
 import { FinancialGoal, useGoal } from "@/contexts/GoalContext";
+import { usePreferences } from "@/contexts/PreferencesContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react-native";
 import React, { useState } from "react";
@@ -28,7 +30,8 @@ const GOAL_CATEGORIES = [
 
 export default function FinancialGoalsScreen() {
   const router = useRouter();
-  const { goals, addGoal, deleteGoal, contributeToGoal, loading } = useGoal();
+  const { goals, addGoal, deleteGoal, contributeToGoal } = useGoal();
+  const { preferences } = usePreferences();
   const [modalVisible, setModalVisible] = useState(false);
   const [contributeModalVisible, setContributeModalVisible] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState<FinancialGoal | null>(null);
@@ -294,8 +297,18 @@ export default function FinancialGoalsScreen() {
                   {selectedGoal.name}
                 </Text>
                 <Text className="mt-2 text-sm text-text-gray">
-                  Current: ${selectedGoal.currentAmount.toFixed(0)} / $
-                  {selectedGoal.targetAmount.toFixed(0)}
+                  Current:{" "}
+                  {formatCurrency(
+                    selectedGoal.currentAmount,
+                    preferences.currency,
+                    { minimumFractionDigits: 0, maximumFractionDigits: 0 },
+                  )}{" "}
+                  /{" "}
+                  {formatCurrency(
+                    selectedGoal.targetAmount,
+                    preferences.currency,
+                    { minimumFractionDigits: 0, maximumFractionDigits: 0 },
+                  )}
                 </Text>
               </View>
             )}

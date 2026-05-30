@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import * as React from "react";
 
 export interface UserPreferences {
   currency: string;
@@ -19,8 +19,8 @@ interface PreferencesContextType {
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  currency: "USD",
-  currencySymbol: "$",
+  currency: "GHS",
+  currencySymbol: "GH₵",
   language: "English",
   defaultView: "list",
   notificationsEnabled: true,
@@ -29,53 +29,61 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   weeklyReports: false,
 };
 
-const PreferencesContext = createContext<PreferencesContextType | undefined>(
-  undefined,
-);
+const STORAGE_KEY = "userPreferences";
+
+const PreferencesContext = React.createContext<
+  PreferencesContextType | undefined
+>(undefined);
 
 export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [preferences, setPreferences] =
-    useState<UserPreferences>(DEFAULT_PREFERENCES);
+    React.useState<UserPreferences>(DEFAULT_PREFERENCES);
+  const hasHydrated = React.useRef(false);
 
-  useEffect(() => {
-    loadPreferences();
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        if (cancelled) return;
+        if (stored) {
+          const parsed = JSON.parse(stored) as Partial<UserPreferences>;
+          setPreferences((prev) => ({ ...prev, ...parsed }));
+        }
+      } catch (error) {
+        console.error("Failed to load preferences:", error);
+      } finally {
+        if (!cancelled) {
+          hasHydrated.current = true;
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  useEffect(() => {
-    savePreferences();
+  React.useEffect(() => {
+    if (!hasHydrated.current) return;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)).catch(
+      (error) => {
+        console.error("Failed to save preferences:", error);
+      },
+    );
   }, [preferences]);
 
-  const loadPreferences = async () => {
-    try {
-      const stored = await AsyncStorage.getItem("userPreferences");
-      if (stored) {
-        setPreferences(JSON.parse(stored));
-      }
-    } catch (error) {
-      console.error("Failed to load preferences:", error);
-    }
-  };
+  const updatePreferences = React.useCallback(
+    (updates: Partial<UserPreferences>) => {
+      setPreferences((prev) => ({ ...prev, ...updates }));
+    },
+    [],
+  );
 
-  const savePreferences = async () => {
-    try {
-      await AsyncStorage.setItem(
-        "userPreferences",
-        JSON.stringify(preferences),
-      );
-    } catch (error) {
-      console.error("Failed to save preferences:", error);
-    }
-  };
-
-  const updatePreferences = (updates: Partial<UserPreferences>) => {
-    setPreferences((prev) => ({ ...prev, ...updates }));
-  };
-
-  const resetPreferences = () => {
+  const resetPreferences = React.useCallback(() => {
     setPreferences(DEFAULT_PREFERENCES);
-  };
+  }, []);
 
   return (
     <PreferencesContext.Provider
@@ -91,7 +99,7 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
 };
 
 export const usePreferences = () => {
-  const context = useContext(PreferencesContext);
+  const context = React.useContext(PreferencesContext);
   if (!context) {
     throw new Error("usePreferences must be used within PreferencesProvider");
   }

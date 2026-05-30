@@ -1,11 +1,17 @@
+import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { useSignOut, useUserData } from "@/lib/auth";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
+    Bot,
     BarChart3,
     Bell,
+    FileSpreadsheet,
     FileText,
     HelpCircle,
+    Landmark,
     List,
+    ListFilter,
     LogOut,
     Repeat,
     Settings,
@@ -42,11 +48,13 @@ function ProfileMenuItem({ icon, label, onPress }: ProfileMenuItemProps) {
 
 export default function ProfileTabScreen() {
   const router = useRouter();
+  const user = useUserData();
+  const { signOut } = useSignOut();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setShowLogoutModal(false);
-    // TODO: Clear auth state
+    await signOut();
     router.replace("/welcome");
   };
 
@@ -74,15 +82,14 @@ export default function ProfileTabScreen() {
       <ScrollView className="flex-1 bg-secondary dark:bg-dark-bg rounded-t-3xl">
         {/* Profile Image & Name */}
         <View className="items-center pt-8 pb-6">
-          <View className="w-32 h-32 rounded-full bg-gray-300 dark:bg-dark-surface mb-4 overflow-hidden">
-            {/* Placeholder for profile image */}
-            <View className="w-full h-full bg-gray-400 dark:bg-gray-600" />
+          <View className="mb-4">
+            <ProfileAvatar uri={user?.avatarUrl} size={128} />
           </View>
           <Text className="text-text-dark dark:text-dark-text text-2xl font-bold mb-1">
-            John Smith
+            {user?.displayName || user?.email?.split("@")[0] || "User"}
           </Text>
           <Text className="text-text-gray dark:text-dark-text-secondary text-sm">
-            ID: 25030024
+            {user?.email}
           </Text>
         </View>
 
@@ -113,9 +120,24 @@ export default function ProfileTabScreen() {
             Financial Tools
           </Text>
           <ProfileMenuItem
-            icon={<Wallet size={24} color="#ffffff" />}
+            icon={<Landmark size={24} color="#ffffff" />}
             label="Budgets"
             onPress={() => router.push("/budgets")}
+          />
+          <ProfileMenuItem
+            icon={<Wallet size={24} color="#ffffff" />}
+            label="Wallets"
+            onPress={() => router.push("/wallets" as any)}
+          />
+          <ProfileMenuItem
+            icon={<ListFilter size={24} color="#ffffff" />}
+            label="Category rules"
+            onPress={() => router.push("/category-rules" as any)}
+          />
+          <ProfileMenuItem
+            icon={<FileSpreadsheet size={24} color="#ffffff" />}
+            label="Import CSV"
+            onPress={() => router.push("/import-csv" as any)}
           />
           <ProfileMenuItem
             icon={<List size={24} color="#ffffff" />}
@@ -146,6 +168,11 @@ export default function ProfileTabScreen() {
             icon={<FileText size={24} color="#ffffff" />}
             label="Reports & Export"
             onPress={() => router.push("/reports")}
+          />
+          <ProfileMenuItem
+            icon={<Bot size={24} color="#ffffff" />}
+            label="AI Copilot"
+            onPress={() => router.push("/ai-assistant" as any)}
           />
 
           {/* Support Section */}

@@ -1,3 +1,7 @@
+import {
+    AI_ASSISTANT_BUBBLE_RESET_EVENT,
+    AI_ASSISTANT_BUBBLE_STORAGE_KEY,
+} from "@/lib/assistantBubble";
 import { usePreferences } from "@/contexts/PreferencesContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useRouter } from "expo-router";
@@ -10,10 +14,12 @@ import {
     Globe,
     Key,
     Moon,
+    Move,
     Sun,
     Trash2,
 } from "lucide-react-native";
-import { ScrollView, Switch, Text, TouchableOpacity, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { DeviceEventEmitter, ScrollView, Alert, Switch, Text, TouchableOpacity, View } from "react-native";
 
 interface SettingsMenuItemProps {
   icon: React.ReactNode;
@@ -130,22 +136,36 @@ export default function SettingsScreen() {
           label="Currency"
           value={preferences.currency}
           onPress={() => {
-            // Currency selector modal would go here
-            const currencies = [
-              { code: "USD", symbol: "$" },
-              { code: "EUR", symbol: "€" },
-              { code: "GBP", symbol: "£" },
-              { code: "GHS", symbol: "GH₵" },
-            ];
-            // For demo, cycle through currencies
-            const current = currencies.findIndex(
-              (c) => c.code === preferences.currency,
+            Alert.alert(
+              "Currency",
+              "Choose your default currency for amounts in the app.",
+              [
+                {
+                  text: "USD ($)",
+                  onPress: () =>
+                    updatePreferences({ currency: "USD", currencySymbol: "$" }),
+                },
+                {
+                  text: "EUR (€)",
+                  onPress: () =>
+                    updatePreferences({ currency: "EUR", currencySymbol: "€" }),
+                },
+                {
+                  text: "GBP (£)",
+                  onPress: () =>
+                    updatePreferences({ currency: "GBP", currencySymbol: "£" }),
+                },
+                {
+                  text: "GHS (GH₵)",
+                  onPress: () =>
+                    updatePreferences({
+                      currency: "GHS",
+                      currencySymbol: "GH₵",
+                    }),
+                },
+                { text: "Cancel", style: "cancel" },
+              ],
             );
-            const next = currencies[(current + 1) % currencies.length];
-            updatePreferences({
-              currency: next.code,
-              currencySymbol: next.symbol,
-            });
           }}
         />
 
@@ -154,7 +174,18 @@ export default function SettingsScreen() {
           label="Language"
           value={preferences.language}
           onPress={() => {
-            // Language selector would go here
+            Alert.alert(
+              "Language",
+              "English only for now — your choice is saved for when FinWise adds full translations.",
+              [
+                {
+                  text: "English",
+                  onPress: () =>
+                    updatePreferences({ language: "English" }),
+                },
+                { text: "Cancel", style: "cancel" },
+              ],
+            );
           }}
         />
 
@@ -172,6 +203,31 @@ export default function SettingsScreen() {
           onValueChange={() => toggleTheme()}
         />
 
+        <SettingsMenuItem
+          icon={<Move size={20} color="#ffffff" />}
+          label="Reset assistant bubble position"
+          onPress={() => {
+            Alert.alert(
+              "Reset bubble",
+              "Move the finance assistant button back to its default corner on the next screen.",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Reset",
+                  onPress: () => {
+                    void AsyncStorage.removeItem(
+                      AI_ASSISTANT_BUBBLE_STORAGE_KEY,
+                    ).then(() => {
+                      DeviceEventEmitter.emit(AI_ASSISTANT_BUBBLE_RESET_EVENT);
+                      Alert.alert("Done", "Assistant bubble moved to the default corner.");
+                    });
+                  },
+                },
+              ],
+            );
+          }}
+        />
+
         {/* Notifications Section */}
         <Text className="mb-3 mt-6 text-sm font-semibold uppercase text-text-gray dark:text-dark-text-secondary">
           Notifications
@@ -180,11 +236,17 @@ export default function SettingsScreen() {
         <ToggleItem
           icon={<Bell size={20} color="#ffffff" />}
           label="Enable Notifications"
-          description="Receive push notifications"
+          description="Saved on device; push delivery coming later"
           value={preferences.notificationsEnabled}
           onValueChange={(value) =>
             updatePreferences({ notificationsEnabled: value })
           }
+        />
+
+        <SettingsMenuItem
+          icon={<Bell size={20} color="#ffffff" />}
+          label="Notification preferences"
+          onPress={() => router.push("/profile/settings/notifications")}
         />
 
         <ToggleItem

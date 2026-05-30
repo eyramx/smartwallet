@@ -1,5 +1,9 @@
 import { BalanceCard } from "@/components/BalanceCard";
 import { CategoryCard } from "@/components/CategoryCard";
+import { useCategory } from "@/contexts/CategoryContext";
+import { useTransaction } from "@/contexts/TransactionContext";
+import { useWallet } from "@/contexts/WalletContext";
+import { runningBalanceForWalletScope } from "@/lib/walletBalance";
 import { useRouter } from "expo-router";
 import {
     Bell,
@@ -13,8 +17,10 @@ import {
     Ticket,
     UtensilsCrossed,
 } from "lucide-react-native";
-import { useState } from "react";
+import * as React from "react";
 import {
+    ActivityIndicator,
+    Alert,
     Modal,
     ScrollView,
     StatusBar,
@@ -26,103 +32,147 @@ import {
 
 export default function CategoriesScreen() {
   const router = useRouter();
-  const [showModal, setShowModal] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
+  const { transactions, loading: loadingTransactions } = useTransaction();
+  const { wallets, adjustmentTotalsByWallet } = useWallet();
+  const { addCategory } = useCategory();
+  const [showModal, setShowModal] = React.useState(false);
+  const [newCategoryName, setNewCategoryName] = React.useState("");
+  const [isCreating, setIsCreating] = React.useState(false);
+
+  const summary = React.useMemo(() => {
+    const income = transactions
+      .filter((tx) => tx.category.type === "income")
+      .reduce((sum, tx) => sum + tx.amount, 0);
+    const expense = transactions
+      .filter((tx) => tx.category.type === "expense")
+      .reduce((sum, tx) => sum + tx.amount, 0);
+    const expensePct = income > 0 ? (expense / income) * 100 : 0;
+    const availableBalance = runningBalanceForWalletScope(
+      transactions,
+      adjustmentTotalsByWallet,
+      wallets.map((w) => w.id),
+    );
+    return {
+      income,
+      expense,
+      expensePercentage: expensePct,
+      availableBalance,
+    };
+  }, [transactions, adjustmentTotalsByWallet, wallets]);
+
+  if (loadingTransactions) {
+    return (
+      <View className="flex-1 items-center justify-center bg-secondary dark:bg-dark-bg">
+        <ActivityIndicator size="large" color="#02C38E" />
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-secondary dark:bg-dark-bg">
       <StatusBar barStyle="light-content" />
 
-      {/* Header */}
-      <View className="bg-primary dark:bg-dark-primary pt-12 pb-4 px-6">
-        <View className="flex-row items-center justify-between mb-6">
-          <TouchableOpacity onPress={() => router.back()}>
-            <View className="w-10 h-10" />
-          </TouchableOpacity>
-          <Text className="text-text-dark dark:text-white text-xl font-bold">
-            Categories
-          </Text>
-          <TouchableOpacity
-            onPress={() => router.push("/notifications")}
-            className="w-10 h-10 bg-white dark:bg-dark-surface rounded-full items-center justify-center"
-          >
-            <Bell size={20} color="#1A3B34" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Balance Card */}
-        <BalanceCard
-          totalBalance={7783.0}
-          totalExpense={1187.4}
-          expensePercentage={30}
-          targetAmount={20000.0}
-        />
-      </View>
-
-      {/* Categories Grid */}
       <ScrollView
-        className="flex-1 px-6 pt-6"
+        className="flex-1"
         showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[1]}
       >
-        {/* Row 1 */}
-        <View className="flex-row justify-between">
-          <CategoryCard
-            icon={<UtensilsCrossed size={40} color="#ffffff" />}
-            label="Food"
-            onPress={() => router.push("/category/food")}
-          />
-          <CategoryCard
-            icon={<Bus size={40} color="#ffffff" />}
-            label="Transport"
-            onPress={() => router.push("/category/transport")}
-          />
-          <CategoryCard
-            icon={<Pill size={40} color="#ffffff" />}
-            label="Medicine"
-            onPress={() => router.push("/category/medicine")}
+        {/* Header (scrolls away) */}
+        <View className="bg-primary dark:bg-dark-primary pt-12 pb-4 px-6">
+          <View className="flex-row items-center justify-between mb-6">
+            <TouchableOpacity onPress={() => router.back()}>
+              <View className="w-10 h-10" />
+            </TouchableOpacity>
+            <Text className="text-text-dark dark:text-white text-xl font-bold">
+              Categories
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.push("/notifications")}
+              className="w-10 h-10 bg-white dark:bg-dark-surface rounded-full items-center justify-center"
+            >
+              <Bell size={20} color="#1A3B34" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Balance Card (sticky) */}
+        <View className="px-6 py-3 bg-transparent">
+          <BalanceCard
+            availableBalance={summary.availableBalance}
+            periodIncome={summary.income}
+            periodExpense={summary.expense}
+            expensePercentage={summary.expensePercentage}
+            balanceSubtitle="All wallets combined · Manual top-ups + income − expenses (all time)"
+            periodIncomeLabel="All-time income"
+            periodExpenseLabel="All-time expense"
+            periodCaption="Totals include categorized transactions only (not manual Adjust balance)."
+            onCurrencyPress={() => router.push("/profile/settings")}
+            onAddFundsPress={() => router.push("/adjust-balance")}
           />
         </View>
 
-        {/* Row 2 */}
-        <View className="flex-row justify-between">
-          <CategoryCard
-            icon={<ShoppingBag size={40} color="#ffffff" />}
-            label="Groceries"
-            onPress={() => router.push("/category/groceries")}
-          />
-          <CategoryCard
-            icon={<Key size={40} color="#ffffff" />}
-            label="Rent"
-            onPress={() => router.push("/category/rent")}
-          />
-          <CategoryCard
-            icon={<Gift size={40} color="#ffffff" />}
-            label="Gifts"
-            onPress={() => router.push("/category/gifts")}
-          />
-        </View>
+        {/* Categories Grid */}
+        <View className="px-6 pt-6">
+          {/* Row 1 */}
+          <View className="flex-row justify-between">
+            <CategoryCard
+              icon={<UtensilsCrossed size={40} color="#ffffff" />}
+              label="Food"
+              onPress={() => router.push("/category/food")}
+            />
+            <CategoryCard
+              icon={<Bus size={40} color="#ffffff" />}
+              label="Transport"
+              onPress={() => router.push("/category/transport")}
+            />
+            <CategoryCard
+              icon={<Pill size={40} color="#ffffff" />}
+              label="Medicine"
+              onPress={() => router.push("/category/medicine")}
+            />
+          </View>
 
-        {/* Row 3 */}
-        <View className="flex-row justify-between">
-          <CategoryCard
-            icon={<Coins size={40} color="#ffffff" />}
-            label="Savings"
-            onPress={() => router.push("/category/savings")}
-          />
-          <CategoryCard
-            icon={<Ticket size={40} color="#ffffff" />}
-            label="Entertainment"
-            onPress={() => router.push("/category/entertainment")}
-          />
-          <CategoryCard
-            icon={<Plus size={40} color="#ffffff" />}
-            label="More"
-            onPress={() => setShowModal(true)}
-          />
-        </View>
+          {/* Row 2 */}
+          <View className="flex-row justify-between">
+            <CategoryCard
+              icon={<ShoppingBag size={40} color="#ffffff" />}
+              label="Groceries"
+              onPress={() => router.push("/category/groceries")}
+            />
+            <CategoryCard
+              icon={<Key size={40} color="#ffffff" />}
+              label="Rent"
+              onPress={() => router.push("/category/rent")}
+            />
+            <CategoryCard
+              icon={<Gift size={40} color="#ffffff" />}
+              label="Gifts"
+              onPress={() => router.push("/category/gifts")}
+            />
+          </View>
 
-        {/* Bottom Spacing */}
-        <View className="h-24" />
+          {/* Row 3 */}
+          <View className="flex-row justify-between">
+            <CategoryCard
+              icon={<Coins size={40} color="#ffffff" />}
+              label="Savings"
+              onPress={() => router.push("/category/savings")}
+            />
+            <CategoryCard
+              icon={<Ticket size={40} color="#ffffff" />}
+              label="Entertainment"
+              onPress={() => router.push("/category/entertainment")}
+            />
+            <CategoryCard
+              icon={<Plus size={40} color="#ffffff" />}
+              label="More"
+              onPress={() => setShowModal(true)}
+            />
+          </View>
+
+          {/* Bottom Spacing */}
+          <View className="h-24" />
+        </View>
       </ScrollView>
 
       {/* New Category Modal */}
@@ -141,7 +191,7 @@ export default function CategoriesScreen() {
             {/* Input Field */}
             <TextInput
               className="bg-secondary dark:bg-dark-bg rounded-2xl px-4 py-4 text-base text-text-dark dark:text-dark-text mb-6"
-              placeholder="Write..."
+              placeholder="Category name"
               placeholderTextColor="#A8C5BC"
               value={newCategoryName}
               onChangeText={setNewCategoryName}
@@ -149,16 +199,55 @@ export default function CategoriesScreen() {
 
             {/* Save Button */}
             <TouchableOpacity
-              className="bg-primary dark:bg-dark-primary rounded-full py-4 mb-3"
-              onPress={() => {
-                // TODO: Handle category creation
-                setShowModal(false);
-                setNewCategoryName("");
+              className="bg-primary dark:bg-dark-primary rounded-full py-4 mb-3 flex-row items-center justify-center"
+              onPress={async () => {
+                if (!newCategoryName.trim()) {
+                  Alert.alert("Error", "Please enter a category name");
+                  return;
+                }
+
+                if (newCategoryName.length < 2) {
+                  Alert.alert(
+                    "Error",
+                    "Category name must be at least 2 characters",
+                  );
+                  return;
+                }
+
+                setIsCreating(true);
+                try {
+                  await addCategory({
+                    name: newCategoryName.trim(),
+                    icon: "Tag",
+                    color: "#00D9A3",
+                    type: "expense",
+                    isCustom: true,
+                  });
+                  Alert.alert(
+                    "Success",
+                    `Category "${newCategoryName}" created!`,
+                  );
+                  setShowModal(false);
+                  setNewCategoryName("");
+                } catch (error) {
+                  console.error("Category creation error:", error);
+                  Alert.alert(
+                    "Error",
+                    "Failed to create category. Please try again.",
+                  );
+                } finally {
+                  setIsCreating(false);
+                }
               }}
+              disabled={isCreating}
             >
-              <Text className="text-white text-center font-semibold text-base">
-                Save
-              </Text>
+              {isCreating ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <Text className="text-white text-center font-semibold text-base">
+                  Save
+                </Text>
+              )}
             </TouchableOpacity>
 
             {/* Cancel Button */}

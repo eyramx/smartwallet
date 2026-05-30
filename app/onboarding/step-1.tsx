@@ -1,56 +1,70 @@
+import { Button } from "@/components/Button";
+import { markOnboardingSeen } from "@/lib/onboarding";
 import { useRouter } from "expo-router";
-import { StatusBar, Text, TouchableOpacity, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { PieChart, Wallet } from "lucide-react-native";
+import { Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function OnboardingStep1() {
   const router = useRouter();
 
   return (
-    <View className="flex-1 bg-primary">
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView className="flex-1 bg-primary dark:bg-dark-primary" edges={["top"]}>
+      <StatusBar style="light" />
 
-      {/* Header */}
-      <View className="pt-16 pb-8 px-6 flex-row justify-between items-center">
-        <View className="flex-1">
-          <Text className="text-3xl font-bold text-text-dark text-center">
-            Welcome To{"\n"}Expense Manager
-          </Text>
-        </View>
-        <TouchableOpacity
-          className="absolute top-16 right-6"
-          onPress={() => router.push("/welcome")}
-        >
-          <Text className="text-text-dark font-semibold">Skip</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Content Card */}
-      <View className="flex-1 bg-secondary rounded-t-[30px] items-center justify-between pt-12 pb-8 px-6">
-        {/* Illustration placeholder */}
-        <View className="w-64 h-64 bg-secondary rounded-full items-center justify-center">
-          <View className="w-48 h-48 bg-primary/20 rounded-full items-center justify-center">
-            <Text className="text-7xl">💰</Text>
-          </View>
-        </View>
-
-        {/* Navigation */}
-        <View className="w-full">
-          <TouchableOpacity
-            className="bg-primary rounded-full py-4"
-            onPress={() => router.push("/onboarding/step-2")}
-            activeOpacity={0.8}
-          >
-            <Text className="text-text-dark text-center font-bold text-lg">
-              Next
+      <View className="flex-1 px-6 pt-2">
+        <View className="mb-6 flex-row items-start justify-between">
+          <View className="flex-1 pr-16">
+            <Text className="text-xs font-bold uppercase tracking-[0.2em] text-text-dark/55 dark:text-white/60">
+              Step 1 of 2
             </Text>
+            <Text className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-text-dark dark:text-white">
+              See the full picture of your spending
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={async () => {
+              await markOnboardingSeen();
+              router.replace("/welcome");
+            }}
+            className="rounded-full bg-text-dark/10 px-4 py-2 dark:bg-white/15"
+            hitSlop={12}
+          >
+            <Text className="text-sm font-semibold text-text-dark dark:text-white">Skip</Text>
           </TouchableOpacity>
+        </View>
 
-          {/* Pagination dots */}
-          <View className="flex-row justify-center mt-4 gap-2">
-            <View className="w-3 h-3 rounded-full bg-primary" />
-            <View className="w-3 h-3 rounded-full bg-gray-300" />
+        <View className="flex-1 rounded-[2rem] bg-secondary px-6 pt-10 pb-8 dark:bg-dark-bg">
+          <View className="items-center">
+            <View className="h-56 w-56 items-center justify-center rounded-full bg-primary/12 dark:bg-dark-primary/20">
+              <View className="h-44 w-44 items-center justify-center rounded-full border-2 border-primary/25 bg-white/80 dark:border-dark-primary/35 dark:bg-dark-surface">
+                <View className="absolute -right-1 -top-1 h-14 w-14 items-center justify-center rounded-2xl bg-primary shadow-lg dark:bg-dark-primary">
+                  <Wallet size={28} color="#fff" />
+                </View>
+                <PieChart size={64} color="#02C38E" strokeWidth={1.8} />
+              </View>
+            </View>
+
+            <Text className="mt-10 max-w-sm text-center text-base leading-6 text-text-gray dark:text-dark-text-secondary">
+              Log income and expenses in one timeline. Your home and analysis views stay in sync with
+              what you actually spend.
+            </Text>
+          </View>
+
+          <View className="mt-auto w-full pt-10">
+            <Button
+              title="Continue"
+              onPress={() => router.push("/onboarding/step-2")}
+              variant="primary"
+            />
+            <View className="mt-6 flex-row items-center justify-center gap-2">
+              <View className="h-2 w-8 rounded-full bg-primary dark:bg-dark-primary" />
+              <View className="h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-600" />
+            </View>
           </View>
         </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
