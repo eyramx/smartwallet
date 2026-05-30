@@ -1,54 +1,67 @@
+import { Button } from "@/components/Button";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { TrendingUp } from "lucide-react-native";
-import { StatusBar, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function WelcomeScreen() {
   const router = useRouter();
 
   return (
-    <View className="flex-1 bg-secondary">
-      <StatusBar barStyle="dark-content" />
+    <SafeAreaView className="flex-1 bg-secondary dark:bg-dark-bg" edges={["top", "bottom"]}>
+      <StatusBar style="auto" />
 
-      <View className="flex-1 items-center justify-center px-6">
-        {/* Logo */}
-        <View className="items-center mb-8">
-          <TrendingUp size={100} color="#00D9A3" strokeWidth={3} />
-          <Text className="text-5xl font-bold text-primary mt-4">FinWise</Text>
+      <View className="flex-1 justify-between px-6 pb-6 pt-4">
+        <View className="relative mt-2">
+          <View className="overflow-hidden rounded-[2rem] bg-primary pb-14 pt-12 dark:bg-dark-primary">
+            <View className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-white/10" />
+            <View className="absolute -bottom-10 left-10 h-32 w-32 rounded-full bg-text-dark/5" />
+
+            <View className="items-center px-4">
+              <View className="h-24 w-24 items-center justify-center rounded-3xl bg-white/95 shadow-lg dark:bg-dark-surface">
+                <TrendingUp size={44} color="#02C38E" strokeWidth={2.4} />
+              </View>
+              <Text className="mt-6 text-center text-3xl font-extrabold tracking-tight text-text-dark dark:text-white">
+                FinWise
+              </Text>
+              <Text className="mt-3 max-w-xs text-center text-base leading-6 text-text-dark/75 dark:text-white/90">
+                Your spending, budgets, and goals—in one calm, private place.
+              </Text>
+            </View>
+          </View>
         </View>
-        {/* Subtitle */}
-        <Text className="text-text-gray text-center mb-12 px-8">
-          Master your money, plan for the future, and achieve your financial
-          goals with ease.
-        </Text>
 
-        {/* Buttons */}
-        <View className="w-full px-6">
-          <TouchableOpacity
-            className="bg-primary rounded-full py-4 mb-4"
-            onPress={() => router.push("/(auth)/login")}
-            activeOpacity={0.8}
-          >
-            <Text className="text-text-dark text-center font-bold text-lg">
-              Log In
-            </Text>
-          </TouchableOpacity>
+        <View className="rounded-3xl bg-white p-6 shadow-sm dark:bg-dark-surface">
+          <Text className="mb-6 text-center text-sm font-medium text-text-gray dark:text-dark-text-secondary">
+            Sign in or create an account to sync your data securely.
+          </Text>
 
-          <TouchableOpacity
-            className="bg-primary/20 rounded-full py-4"
+          <Button
+            title="Create account"
             onPress={() => router.push("/(auth)/sign-up")}
-            activeOpacity={0.8}
+            variant="primary"
+            className="mb-3"
+          />
+          <Button
+            title="Log in"
+            onPress={() => router.push("/(auth)/login")}
+            variant="secondary"
+            className="mb-6"
+          />
+
+          <TouchableOpacity
+            onPress={() => router.push("/(auth)/forgot-password")}
+            className="items-center py-2"
+            accessibilityRole="button"
+            accessibilityLabel="Forgot password"
           >
-            <Text className="text-text-dark text-center font-bold text-lg">
-              Sign Up
+            <Text className="text-sm font-semibold text-primary dark:text-dark-primary">
+              Forgot password?
             </Text>
           </TouchableOpacity>
         </View>
-
-        {/* Forgot Password */}
-        <TouchableOpacity className="mt-6">
-          <Text className="text-text-dark font-semibold">Forgot Password?</Text>
-        </TouchableOpacity>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }

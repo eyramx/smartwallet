@@ -1,12 +1,5 @@
-import { NotificationCard } from "@/components/NotificationCard";
 import { useRouter } from "expo-router";
-import {
-    ArrowLeft,
-    Bell,
-    DollarSign,
-    Receipt,
-    Star,
-} from "lucide-react-native";
+import { ArrowLeft, Bell, Settings } from "lucide-react-native";
 import {
     ScrollView,
     StatusBar,
@@ -19,110 +12,45 @@ export default function NotificationScreen() {
   const router = useRouter();
 
   return (
-    <View className="flex-1 bg-secondary">
+    <View className="flex-1 bg-secondary dark:bg-dark-bg">
       <StatusBar barStyle="light-content" />
 
-      {/* Header */}
-      <View className="bg-primary pt-12 pb-4 px-6">
+      <View className="bg-primary px-6 pb-4 pt-12 dark:bg-dark-primary">
         <View className="flex-row items-center justify-between">
           <TouchableOpacity onPress={() => router.back()}>
             <ArrowLeft size={24} color="#1A3B34" />
           </TouchableOpacity>
-          <Text className="text-text-dark text-xl font-bold">Notification</Text>
-          <TouchableOpacity className="w-10 h-10 bg-white rounded-full items-center justify-center">
-            <Bell size={20} color="#1A3B34" />
+          <Text className="text-xl font-bold text-text-dark dark:text-white">
+            Notifications
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.push("/profile/settings/notifications")}
+            className="h-10 w-10 items-center justify-center rounded-full bg-white dark:bg-dark-surface"
+            accessibilityLabel="Notification settings"
+          >
+            <Settings size={20} color="#1A3B34" />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Notifications */}
       <ScrollView
-        className="flex-1 px-6 pt-6"
+        className="flex-1 px-6 pt-10"
+        contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Today */}
-        <Text className="text-text-dark font-bold text-lg mb-4">Today</Text>
-
-        <NotificationCard
-          icon={
-            <View className="w-12 h-12 bg-primary rounded-xl items-center justify-center">
-              <Bell size={24} color="#ffffff" />
-            </View>
-          }
-          title="Reminder!"
-          description="Set up your automatic savings to meet your savings goal..."
-          time="17:00 - April 24"
-        />
-
-        <NotificationCard
-          icon={
-            <View className="w-12 h-12 bg-primary rounded-xl items-center justify-center">
-              <Star size={24} color="#ffffff" />
-            </View>
-          }
-          title="New Update"
-          description="Set up your automatic savings to meet your savings goal..."
-          time="17:00 - April 24"
-        />
-
-        {/* Yesterday */}
-        <Text className="text-text-dark font-bold text-lg mb-4 mt-4">
-          Yesterday
-        </Text>
-
-        <NotificationCard
-          icon={
-            <View className="w-12 h-12 bg-primary rounded-xl items-center justify-center">
-              <DollarSign size={24} color="#ffffff" />
-            </View>
-          }
-          title="Transactions"
-          description="A new transaction has been registered"
-          transactionDetails="Groceries | Pantry | -$100,00"
-          time="17:00 - April 24"
-        />
-
-        <NotificationCard
-          icon={
-            <View className="w-12 h-12 bg-primary rounded-xl items-center justify-center">
-              <Bell size={24} color="#ffffff" />
-            </View>
-          }
-          title="Reminder!"
-          description="Set up your automatic savings to meet your savings goal..."
-          time="17:00 - April 24"
-        />
-
-        {/* This Weekend */}
-        <Text className="text-text-dark font-bold text-lg mb-4 mt-4">
-          This Weekend
-        </Text>
-
-        <NotificationCard
-          icon={
-            <View className="w-12 h-12 bg-primary rounded-xl items-center justify-center">
-              <Receipt size={24} color="#ffffff" />
-            </View>
-          }
-          title="Expense Record"
-          description="We recommend that you be more attentive to your finances."
-          time="17:00 - April 24"
-        />
-
-        <NotificationCard
-          icon={
-            <View className="w-12 h-12 bg-primary rounded-xl items-center justify-center">
-              <DollarSign size={24} color="#ffffff" />
-            </View>
-          }
-          title="Transactions"
-          description="A new transaction has been registered"
-          transactionDetails="Food | Dinner | -$70,40"
-          time="17:00 - April 24"
-        />
-
-        {/* Bottom Spacing */}
-        <View className="h-24" />
+        <View className="flex-1 items-center justify-center pb-24">
+          <View className="mb-6 h-20 w-20 items-center justify-center rounded-full bg-primary/15 dark:bg-dark-primary/25">
+            <Bell size={40} color="#02C38E" />
+          </View>
+          <Text className="mb-2 text-center text-lg font-semibold text-text-dark dark:text-dark-text">
+            No notifications yet
+          </Text>
+          <Text className="max-w-xs text-center text-base leading-6 text-text-gray dark:text-dark-text-secondary">
+            Alerts for budgets, goals, and summaries will appear here once notification delivery is
+            enabled. Until then, manage what you want to hear about under Profile → Settings →
+            Notification preferences.
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );

@@ -1,25 +1,31 @@
-import { NhostProvider, useAuthenticationStatus } from "@nhost/react";
-import { NhostApolloProvider } from "@nhost/react-apollo";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, usePathname, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
 import { useEffect } from "react";
 import { View } from "react-native";
 import "react-native-reanimated";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BudgetProvider } from "../contexts/BudgetContext";
+import { AIAssistantProvider } from "../contexts/AIAssistantContext";
+import { CategoryRuleProvider } from "../contexts/CategoryRuleContext";
 import { CategoryProvider } from "../contexts/CategoryContext";
 import { GoalProvider } from "../contexts/GoalContext";
 import { PreferencesProvider } from "../contexts/PreferencesContext";
 import { RecurringTransactionProvider } from "../contexts/RecurringTransactionContext";
 import { ThemeProvider, useTheme } from "../contexts/ThemeContext";
 import { TransactionProvider } from "../contexts/TransactionContext";
+import { WalletProvider } from "../contexts/WalletContext";
 import "../global.css";
-import { nhost } from "../lib/nhost";
+import { AIAssistantBubble } from "@/components/AIAssistantBubble";
+import { NotificationCoordinator } from "@/components/NotificationCoordinator";
+import { AuthProvider, useAuthenticationStatus } from "../lib/auth";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthenticationStatus();
   const segments = useSegments();
+  const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
@@ -31,12 +37,17 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       currentSegment === "welcome" ||
       currentSegment === "onboarding";
 
-    if (isAuthenticated && inAuthGroup) {
+    /** Recovery links may open while a session already exists; finish reset before tabs. */
+    const authRouteAllowsLoggedIn =
+      pathname.includes("reset-password") ||
+      (segments as string[]).includes("success");
+
+    if (isAuthenticated && inAuthGroup && !authRouteAllowsLoggedIn) {
       router.replace("/(tabs)");
     } else if (!isAuthenticated && currentSegment === "(tabs)") {
       router.replace("/welcome");
     }
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, segments, pathname, router]);
 
   return <>{children}</>;
 }
@@ -55,6 +66,9 @@ function RootNavigator() {
       <Stack.Screen name="welcome" />
       <Stack.Screen name="(auth)/login" />
       <Stack.Screen name="(auth)/sign-up" />
+      <Stack.Screen name="(auth)/forgot-password" />
+      <Stack.Screen name="(auth)/reset-password" />
+      <Stack.Screen name="(auth)/success" />
       <Stack.Screen name="onboarding/step-1" />
       <Stack.Screen name="onboarding/step-2" />
       <Stack.Screen name="(tabs)" />
@@ -70,6 +84,11 @@ function RootNavigator() {
       <Stack.Screen name="recurring-transactions" />
       <Stack.Screen name="financial-goals" />
       <Stack.Screen name="reports" />
+      <Stack.Screen name="ai-assistant" />
+      <Stack.Screen name="wallets" />
+      <Stack.Screen name="adjust-balance" />
+      <Stack.Screen name="category-rules" />
+      <Stack.Screen name="import-csv" />
       <Stack.Screen name="category/food" />
       <Stack.Screen name="category/transport" />
       <Stack.Screen name="category/groceries" />
@@ -89,7 +108,6 @@ function RootNavigator() {
       <Stack.Screen name="profile/help" />
       <Stack.Screen name="profile/support" />
       <Stack.Screen name="profile/security/change-pin" />
-      <Stack.Screen name="profile/security/fingerprint" />
       <Stack.Screen name="profile/security/terms" />
       <Stack.Screen name="profile/settings/notifications" />
       <Stack.Screen name="profile/settings/password" />
@@ -100,29 +118,39 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <NhostProvider nhost={nhost}>
-      <NhostApolloProvider nhost={nhost}>
-        <ThemeProvider>
-          <PreferencesProvider>
-            <BudgetProvider>
-              <CategoryProvider>
-                <TransactionProvider>
-                  <RecurringTransactionProvider>
-                    <GoalProvider>
-                      <AuthGuard>
-                        <View className="flex-1">
-                          <RootNavigator />
-                          <StatusBar style="auto" />
-                        </View>
-                      </AuthGuard>
-                    </GoalProvider>
-                  </RecurringTransactionProvider>
-                </TransactionProvider>
-              </CategoryProvider>
-            </BudgetProvider>
-          </PreferencesProvider>
-        </ThemeProvider>
-      </NhostApolloProvider>
-    </NhostProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <WalletProvider>
+              <TransactionProvider>
+                <PreferencesProvider>
+                  <BudgetProvider>
+                    <CategoryProvider>
+                      <CategoryRuleProvider>
+                        <RecurringTransactionProvider>
+                          <GoalProvider>
+                            <AIAssistantProvider>
+                              <AuthGuard>
+                                <View className="flex-1">
+                                  <RootNavigator />
+                                  <NotificationCoordinator />
+                                  <AIAssistantBubble />
+                                  <StatusBar style="auto" />
+                                </View>
+                              </AuthGuard>
+                            </AIAssistantProvider>
+                          </GoalProvider>
+                        </RecurringTransactionProvider>
+                      </CategoryRuleProvider>
+                    </CategoryProvider>
+                  </BudgetProvider>
+                </PreferencesProvider>
+              </TransactionProvider>
+            </WalletProvider>
+          </ThemeProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

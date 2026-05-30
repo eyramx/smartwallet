@@ -1,18 +1,23 @@
 import { Button } from "@/components/Button";
+import { usePreferences } from "@/contexts/PreferencesContext";
 import { useTransaction } from "@/contexts/TransactionContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import {
     ArrowLeft,
     Calendar,
     Download,
     FileSpreadsheet,
     FileText,
+    Upload,
 } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
+    ActivityIndicator,
     Alert,
     ScrollView,
-    StatusBar,
+    Share,
     Text,
     TouchableOpacity,
     View,
@@ -20,47 +25,167 @@ import {
 
 export default function ReportsScreen() {
   const router = useRouter();
-  const { transactions, filterTransactions } = useTransaction();
+  const { transactions } = useTransaction();
+  const { preferences } = usePreferences();
   const [selectedPeriod, setSelectedPeriod] = useState<
     "week" | "month" | "year"
   >("month");
+  const [isExporting, setIsExporting] = useState(false);
 
-  const generateCSV = () => {
-    const headers = ["Date", "Description", "Category", "Type", "Amount"];
-    const data = transactions.map((t) => [
-      new Date(t.date).toLocaleDateString(),
-      t.description,
-      t.category.name,
-      t.category.type,
-      t.amount.toFixed(2),
-    ]);
+  const filteredTransactions = useMemo(() => {
+    const now = new Date();
+    const start = new Date(now);
 
-    const csv = [headers, ...data].map((row) => row.join(",")).join("\n");
+    if (selectedPeriod === "week") {
+      start.setDate(now.getDate() - 7);
+    } else if (selectedPeriod === "month") {
+      start.setMonth(now.getMonth() - 1);
+    } else {
+      start.setFullYear(now.getFullYear() - 1);
+    }
 
-    // In a real app, you would use a library like react-native-fs to save the file
-    Alert.alert(
-      "CSV Generated",
-      `${transactions.length} transactions exported.\n\nIn production, this would download the file.`,
-      [{ text: "OK" }],
-    );
+    return transactions.filter((t) => new Date(t.date) >= start);
+  }, [transactions, selectedPeriod]);
 
-    console.log("CSV Data:", csv);
+  const quickIncome = useMemo(
+    () =>
+      filteredTransactions
+        .filter((t) => t.category.type === "income")
+        .reduce((sum, t) => sum + t.amount, 0),
+    [filteredTransactions],
+  );
+  const quickExpense = useMemo(
+    () =>
+      filteredTransactions
+        .filter((t) => t.category.type === "expense")
+        .reduce((sum, t) => sum + t.amount, 0),
+    [filteredTransactions],
+  );
+
+  const generateCSV = async () => {
+    if (filteredTransactions.length === 0) {
+      Alert.alert("No Data", "No transactions to export");
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      const headers = ["Date", "Description", "Category", "Type", "Amount"];
+      const data = filteredTransactions.map((t) => [
+        new Date(t.date).toLocaleDateString(),
+        `"${t.description}"`, // Quote to handle commas in description
+        t.category.name,
+        t.category.type,
+        t.amount.toFixed(2),
+      ]);
+
+      const csv = [headers, ...data].map((row) => row.join(",")).join("\n");
+
+      // Share the CSV text directly
+      try {
+        await Share.share({
+          message: csv,
+          title: "Share Transactions CSV",
+        });
+      } catch (err) {
+        // User cancelled share
+        if ((err as any).code !== "E_SHARE_CANCELLED") {
+          Alert.alert(
+            "Success",
+            `${filteredTransactions.length} transactions exported as CSV.`,
+          );
+        }
+      }
+    } catch (error) {
+      console.error("CSV export error:", error);
+      Alert.alert("Error", "Failed to export CSV. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
-  const generatePDF = () => {
-    Alert.alert(
-      "PDF Report",
-      "PDF generation would be implemented using a library like react-native-pdf or similar.\n\nThis would create a formatted financial report.",
-      [{ text: "OK" }],
-    );
+  const generateSummaryReport = async () => {
+    if (filteredTransactions.length === 0) {
+      Alert.alert("No Data", "No transactions to export");
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      const income = filteredTransactions
+        .filter((t) => t.category.type === "income")
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const expenses = filteredTransactions
+        .filter((t) => t.category.type === "expense")
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const savings = income - expenses;
+      const savingsRate =
+        income > 0 ? ((savings / income) * 100).toFixed(1) : "0";
+
+      const fmt = (n: number) => formatCurrency(n, preferences.currency);
+
+      // Generate formatted report text
+      const report = `FINWISE FINANCIAL REPORT\nGenerated: ${new Date().toLocaleString()}\n\n${"=".repeat(50)}\nFINANCIAL SUMMARY\n${"=".repeat(50)}\n\nTotal Income:       ${fmt(income)}\nTotal Expenses:     ${fmt(expenses)}\nNet Savings:        ${fmt(savings)}\nSavings Rate:       ${savingsRate}%\n\n${"=".repeat(50)}\nEXPENSE BREAKDOWN\n${"=".repeat(50)}\n\n`;
+
+      const categoryBreakdown = filteredTransactions
+        .filter((t) => t.category.type === "expense")
+        .reduce(
+          (acc, t) => {
+            acc[t.category.name] = (acc[t.category.name] || 0) + t.amount;
+            return acc;
+          },
+          {} as Record<string, number>,
+        );
+
+      const sortedCategories = Object.entries(categoryBreakdown).sort(
+        ([, a], [, b]) => b - a,
+      );
+
+      const categoryList = sortedCategories
+        .map(([cat, amt]) => `${cat.padEnd(25)} ${fmt(amt)}`)
+        .join("\n");
+
+      const transactionsList = filteredTransactions
+        .slice(0, 50) // Show first 50 transactions
+        .map(
+          (t) =>
+            `${new Date(t.date).toLocaleDateString().padEnd(15)} ${t.description.padEnd(25)} ${fmt(t.amount)}`,
+        )
+        .join("\n");
+
+      const fullReport = `${report}${categoryList}\n\n${"=".repeat(50)}\nRECENT TRANSACTIONS (First 50)\n${"=".repeat(50)}\n\n${transactionsList}\n\n${"=".repeat(50)}\nEnd of Report\n`;
+
+      // Share the report text directly
+      try {
+        await Share.share({
+          message: fullReport,
+          title: "Share Financial Report",
+        });
+      } catch (err) {
+        // User cancelled share
+        if ((err as any).code !== "E_SHARE_CANCELLED") {
+          Alert.alert(
+            "Success",
+            "Financial report exported.\n\nReport includes income, expenses, categories, and recent transactions.",
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Report export error:", error);
+      Alert.alert("Error", "Failed to export report. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
-  const generateMonthlyReport = () => {
-    const income = transactions
+  const generatePeriodReport = () => {
+    const income = filteredTransactions
       .filter((t) => t.category.type === "income")
       .reduce((sum, t) => sum + t.amount, 0);
 
-    const expenses = transactions
+    const expenses = filteredTransactions
       .filter((t) => t.category.type === "expense")
       .reduce((sum, t) => sum + t.amount, 0);
 
@@ -68,7 +193,9 @@ export default function ReportsScreen() {
     const savingsRate =
       income > 0 ? ((savings / income) * 100).toFixed(1) : "0";
 
-    const categoryBreakdown = transactions
+    const fmt = (n: number) => formatCurrency(n, preferences.currency);
+
+    const categoryBreakdown = filteredTransactions
       .filter((t) => t.category.type === "expense")
       .reduce(
         (acc, t) => {
@@ -83,15 +210,15 @@ export default function ReportsScreen() {
       .slice(0, 3);
 
     Alert.alert(
-      "Monthly Financial Report",
-      `Total Income: GH₵${income.toFixed(2)}\nTotal Expenses: GH₵${expenses.toFixed(2)}\nNet Savings: GH₵${savings.toFixed(2)}\nSavings Rate: ${savingsRate}%\n\nTop Spending Categories:\n${topCategories.map(([cat, amt]) => `• ${cat}: GH₵${amt.toFixed(2)}`).join("\n")}`,
+      `${selectedPeriod.toUpperCase()} Financial Report`,
+      `Total Income: ${fmt(income)}\nTotal Expenses: ${fmt(expenses)}\nNet Savings: ${fmt(savings)}\nSavings Rate: ${savingsRate}%\n\nTop Spending Categories:\n${topCategories.map(([cat, amt]) => `• ${cat}: ${fmt(amt)}`).join("\n")}`,
       [{ text: "OK" }],
     );
   };
 
   return (
     <View className="flex-1 bg-secondary dark:bg-dark-bg">
-      <StatusBar barStyle="dark-content" />
+      <StatusBar style="dark" />
 
       {/* Header */}
       <View className="bg-white dark:bg-dark-surface px-6 pb-4 pt-14">
@@ -143,15 +270,38 @@ export default function ReportsScreen() {
         </Text>
 
         <TouchableOpacity
-          onPress={generateCSV}
+          onPress={() => router.push("/import-csv")}
           className="mb-3 flex-row items-center rounded-2xl bg-white dark:bg-dark-surface p-4"
         >
-          <View className="mr-4 h-12 w-12 items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30">
-            <FileSpreadsheet size={24} color="#10B981" />
+          <View className="mr-4 h-12 w-12 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-900/30">
+            <Upload size={24} color="#0D9488" />
           </View>
           <View className="flex-1">
             <Text className="mb-1 text-base font-semibold text-text-dark dark:text-dark-text">
-              Export to CSV
+              Import CSV
+            </Text>
+            <Text className="text-sm text-text-gray dark:text-dark-text-secondary">
+              Map columns and load transactions into a wallet
+            </Text>
+          </View>
+          <Download size={20} color="#6B7280" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={generateCSV}
+          disabled={isExporting}
+          className="mb-3 flex-row items-center rounded-2xl bg-white dark:bg-dark-surface p-4 opacity-100"
+        >
+          <View className="mr-4 h-12 w-12 items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30">
+            {isExporting ? (
+              <ActivityIndicator size="small" color="#10B981" />
+            ) : (
+              <FileSpreadsheet size={24} color="#10B981" />
+            )}
+          </View>
+          <View className="flex-1">
+            <Text className="mb-1 text-base font-semibold text-text-dark dark:text-dark-text">
+              {isExporting ? "Exporting..." : "Export to CSV"}
             </Text>
             <Text className="text-sm text-text-gray dark:text-dark-text-secondary">
               Download transactions as spreadsheet
@@ -161,18 +311,23 @@ export default function ReportsScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={generatePDF}
-          className="mb-3 flex-row items-center rounded-2xl bg-white dark:bg-dark-surface p-4"
+          onPress={generateSummaryReport}
+          disabled={isExporting}
+          className="mb-3 flex-row items-center rounded-2xl bg-white dark:bg-dark-surface p-4 opacity-100"
         >
           <View className="mr-4 h-12 w-12 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/30">
-            <FileText size={24} color="#EF4444" />
+            {isExporting ? (
+              <ActivityIndicator size="small" color="#EF4444" />
+            ) : (
+              <FileText size={24} color="#EF4444" />
+            )}
           </View>
           <View className="flex-1">
             <Text className="mb-1 text-base font-semibold text-text-dark dark:text-dark-text">
-              Export to PDF
+              {isExporting ? "Generating..." : "Share Summary Report"}
             </Text>
             <Text className="text-sm text-text-gray dark:text-dark-text-secondary">
-              Generate formatted report
+              Share a formatted text report for this period
             </Text>
           </View>
           <Download size={20} color="#6B7280" />
@@ -184,7 +339,7 @@ export default function ReportsScreen() {
         </Text>
 
         <TouchableOpacity
-          onPress={generateMonthlyReport}
+          onPress={generatePeriodReport}
           className="mb-3 rounded-2xl bg-white dark:bg-dark-surface p-4"
         >
           <View className="mb-3 flex-row items-center">
@@ -192,7 +347,7 @@ export default function ReportsScreen() {
               <Calendar size={20} color="#02C38E" />
             </View>
             <Text className="text-base font-semibold text-text-dark dark:text-dark-text">
-              Monthly Summary
+              Period Summary
             </Text>
           </View>
           <Text className="text-sm text-text-gray dark:text-dark-text-secondary">
@@ -205,7 +360,7 @@ export default function ReportsScreen() {
             Tax Summary
           </Text>
           <Text className="mb-4 text-sm text-text-gray dark:text-dark-text-secondary">
-            Coming soon: Tax-ready transaction summaries for filing
+            Coming soon: Tax-ready summaries for filing (FinWise does not provide tax advice).
           </Text>
           <Button title="Coming Soon" variant="secondary" />
         </View>
@@ -221,31 +376,23 @@ export default function ReportsScreen() {
                 Total Transactions
               </Text>
               <Text className="text-sm font-semibold text-text-dark dark:text-dark-text">
-                {transactions.length}
+                {filteredTransactions.length}
               </Text>
             </View>
             <View className="flex-row justify-between">
               <Text className="text-sm text-text-gray dark:text-dark-text-secondary">
-                This Month's Income
+                This Month&apos;s Income
               </Text>
               <Text className="text-sm font-semibold text-primary dark:text-dark-primary">
-                GH₵
-                {transactions
-                  .filter((t) => t.category.type === "income")
-                  .reduce((sum, t) => sum + t.amount, 0)
-                  .toFixed(2)}
+                {formatCurrency(quickIncome, preferences.currency)}
               </Text>
             </View>
             <View className="flex-row justify-between">
               <Text className="text-sm text-text-gray dark:text-dark-text-secondary">
-                This Month's Expenses
+                This Month&apos;s Expenses
               </Text>
               <Text className="text-sm font-semibold text-red-500">
-                GH₵
-                {transactions
-                  .filter((t) => t.category.type === "expense")
-                  .reduce((sum, t) => sum + t.amount, 0)
-                  .toFixed(2)}
+                {formatCurrency(quickExpense, preferences.currency)}
               </Text>
             </View>
           </View>

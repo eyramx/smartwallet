@@ -1,3 +1,5 @@
+import { usePreferences } from "@/contexts/PreferencesContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { useRouter } from "expo-router";
 import { Calendar, Search } from "lucide-react-native";
 import { Text, TouchableOpacity, View } from "react-native";
@@ -7,27 +9,65 @@ interface BarChartProps {
   maxValue?: number;
 }
 
+/** Four descending axis labels aligned with `maxValue` (matches bar scaling). */
+function labelTicks(maxValue: number): number[] {
+  const safeMax = Math.max(maxValue, 1);
+  const raw = [
+    safeMax,
+    Math.round((safeMax * 2) / 3),
+    Math.round(safeMax / 3),
+    0,
+  ];
+  const uniq = [...new Set(raw)].sort((a, b) => b - a);
+  while (uniq.length < 4) {
+    uniq.push(0);
+  }
+  return uniq.slice(0, 4);
+}
+
 export function BarChart({ data, maxValue = 15000 }: BarChartProps) {
   const router = useRouter();
+  const { preferences } = usePreferences();
+
+  const ticks = labelTicks(maxValue);
+  const chartMax = Math.max(...ticks, 1);
+
+  const compactCurrency = (v: number) =>
+    formatCurrency(v, preferences.currency, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+
+  if (data.length === 0) {
+    return (
+      <View className="mb-6 rounded-3xl bg-secondary/50 p-8 dark:bg-dark-bg">
+        <Text className="mb-4 text-center text-lg font-bold text-text-dark dark:text-dark-text">
+          Income & Expenses
+        </Text>
+        <Text className="text-center text-sm text-text-gray dark:text-dark-text-secondary">
+          No transactions in this period yet.
+        </Text>
+      </View>
+    );
+  }
 
   return (
-    <View className="bg-secondary/50 rounded-3xl p-6 mb-6">
-      {/* Chart Title & Icons */}
-      <View className="flex-row items-center justify-between mb-6">
-        <Text className="text-text-dark font-bold text-lg">
+    <View className="mb-6 rounded-3xl bg-secondary/50 p-6">
+      <View className="mb-6 flex-row items-center justify-between">
+        <Text className="text-lg font-bold text-text-dark dark:text-dark-text">
           Income & Expenses
         </Text>
         <View className="flex-row gap-2">
           <TouchableOpacity
             onPress={() => router.push("/search")}
-            className="w-10 h-10 bg-primary rounded-xl items-center justify-center"
+            className="h-10 w-10 items-center justify-center rounded-xl bg-primary"
             activeOpacity={0.8}
           >
             <Search size={20} color="#ffffff" />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push("/calendar")}
-            className="w-10 h-10 bg-primary rounded-xl items-center justify-center"
+            className="h-10 w-10 items-center justify-center rounded-xl bg-primary"
             activeOpacity={0.8}
           >
             <Calendar size={20} color="#ffffff" />
@@ -35,36 +75,39 @@ export function BarChart({ data, maxValue = 15000 }: BarChartProps) {
         </View>
       </View>
 
-      {/* Y-axis labels */}
-      <View className="flex-row mb-2">
-        <View className="w-8 mr-2">
-          <Text className="text-primary text-xs mb-8">15k</Text>
-          <Text className="text-primary text-xs mb-8">10k</Text>
-          <Text className="text-primary text-xs mb-8">5k</Text>
-          <Text className="text-primary text-xs">1k</Text>
+      <View className="mb-2 flex-row">
+        <View className="mr-2 w-14">
+          {ticks.map((tick, idx) => (
+            <Text
+              key={`${tick}-${idx}`}
+              className={`text-xs text-primary dark:text-dark-primary ${idx < ticks.length - 1 ? "mb-8" : ""}`}
+            >
+              {compactCurrency(tick)}
+            </Text>
+          ))}
         </View>
 
-        {/* Bars */}
-        <View className="flex-1 flex-row items-end justify-between pb-2">
-          {data.map((item, index) => {
-            const heightPercentage = (item.value / maxValue) * 100;
-            return (
-              <View key={index} className="items-center flex-1">
-                <View
-                  className="w-8 bg-primary rounded-t-lg"
-                  style={{ height: Math.max(heightPercentage * 0.8, 10) }}
-                />
-              </View>
-            );
-          })}
-        </View>
+      <View className="flex-1 flex-row items-end justify-between pb-2">
+        {data.map((item, index) => {
+          const heightPercentage = (item.value / chartMax) * 100;
+          return (
+            <View key={index} className="flex-1 items-center">
+              <View
+                className="w-8 rounded-t-lg bg-primary dark:bg-dark-primary"
+                style={{ height: Math.max(heightPercentage * 0.8, 10) }}
+              />
+            </View>
+          );
+        })}
+      </View>
       </View>
 
-      {/* X-axis labels */}
-      <View className="flex-row pl-10">
+      <View className="flex-row pl-[3.75rem]">
         {data.map((item, index) => (
           <View key={index} className="flex-1 items-center">
-            <Text className="text-text-gray text-xs">{item.day}</Text>
+            <Text className="text-xs text-text-gray dark:text-dark-text-secondary">
+              {item.day}
+            </Text>
           </View>
         ))}
       </View>

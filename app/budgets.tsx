@@ -19,13 +19,8 @@ import { useCategory } from "@/contexts/CategoryContext";
 
 export default function BudgetsScreen() {
   const router = useRouter();
-  const {
-    budgets,
-    addBudget,
-    deleteBudget,
-    loading: loadingBudgets,
-  } = useBudget();
-  const { categories, loading: loadingCategories } = useCategory();
+  const { budgets, addBudget, deleteBudget } = useBudget();
+  const { categories } = useCategory();
   const [modalVisible, setModalVisible] = useState(false);
   const [formData, setFormData] = useState({
     categoryId: "",

@@ -1,25 +1,27 @@
-import { Tabs } from "expo-router";
+import { useAuthenticationStatus } from "@/lib/auth";
+import { Redirect, Tabs } from "expo-router";
 import { BarChart3, Home, Layers, List, User } from "lucide-react-native";
 import React from "react";
+import { ActivityIndicator, View } from "react-native";
 
 import { HapticTab } from "@/components/haptic-tab";
 import { useTheme } from "@/contexts/ThemeContext";
 
-// Placeholder for IconSymbol if it's custom, otherwise using Lucide List for Transactions
-// Benny used IconSymbol, Master uses Lucide. I'll use Lucide List for consistency if IconSymbol isn't imported.
-// Wait, Benny imported IconSymbol? The diff showed <IconSymbol ... /> but didn't show import.
-// I'll check imports again. If IconSymbol is missing, I'll use List from lucide-react-native.
-
 export default function TabLayout() {
   const { isDarkMode } = useTheme();
-  // TODO: Re-enable auth when backend is ready
-  // const { isAuthenticated, isLoading } = useAuthenticationStatus();
-  // if (isLoading) {
-  //   return <View />;
-  // }
-  // if (!isAuthenticated) {
-  //   return <Redirect href="/welcome" />;
-  // }
+  const { isAuthenticated, isLoading } = useAuthenticationStatus();
+
+  if (isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-primary">
+        <ActivityIndicator size="large" color="#00D9A3" />
+      </View>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Redirect href="/welcome" />;
+  }
 
   return (
     <Tabs
