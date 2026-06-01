@@ -1,6 +1,8 @@
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Category, useCategory } from "@/contexts/CategoryContext";
+import { usePreferences } from "@/contexts/PreferencesContext"; // Fixed: Added Preferences for currency
+import { formatCurrency } from "@/lib/formatCurrency";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Edit, Plus, Trash2 } from "lucide-react-native";
 import React, { useState } from "react";
@@ -48,6 +50,7 @@ export default function CategoriesManagementScreen() {
   const router = useRouter();
   const { categories, addCategory, updateCategory, deleteCategory } =
     useCategory();
+  const { preferences } = usePreferences();
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [formData, setFormData] = useState({
@@ -78,27 +81,32 @@ export default function CategoriesManagementScreen() {
     setModalVisible(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name.trim()) {
       Alert.alert("Error", "Category name is required");
       return;
     }
 
-    const categoryData = {
+    const categoryData: Omit<Category, "id"> = {
       name: formData.name.trim(),
       icon: formData.icon,
       color: formData.color,
+      type: "expense", // Default to expense for management
       budget: formData.budget ? parseFloat(formData.budget) : undefined,
       isCustom: editingCategory?.isCustom ?? true,
     };
 
-    if (editingCategory) {
-      updateCategory(editingCategory.id, categoryData);
-    } else {
-      addCategory(categoryData);
+    try {
+      if (editingCategory) {
+        await updateCategory(editingCategory.id, categoryData);
+      } else {
+        await addCategory(categoryData);
+      }
+      setModalVisible(false);
+    } catch (error) {
+      console.error("Failed to save category:", error);
+      Alert.alert("Error", "Could not save category. Please try again.");
     }
-
-    setModalVisible(false);
   };
 
   const handleDelete = (category: Category) => {
@@ -118,7 +126,14 @@ export default function CategoriesManagementScreen() {
         {
           text: "Delete",
           style: "destructive",
-          onPress: () => deleteCategory(category.id),
+          onPress: async () => {
+            try {
+              await deleteCategory(category.id);
+            } catch (error) {
+              console.error("Failed to delete category:", error);
+              Alert.alert("Error", "Could not delete category.");
+            }
+          },
         },
       ],
     );
@@ -169,7 +184,8 @@ export default function CategoriesManagementScreen() {
                   </Text>
                   {category.budget && (
                     <Text className="text-xs text-text-gray dark:text-dark-text-secondary">
-                      Budget: ${category.budget}
+                      Budget:{" "}
+                      {formatCurrency(category.budget, preferences.currency)}
                     </Text>
                   )}
                   {category.isCustom && (

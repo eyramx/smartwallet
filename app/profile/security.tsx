@@ -52,12 +52,8 @@ export default function SecurityScreen() {
         </Text>
 
         <SecurityMenuItem
-          label="Change Pin"
+          label="PIN"
           onPress={() => router.push("/profile/security/change-pin")}
-        />
-        <SecurityMenuItem
-          label="Fingerprint"
-          onPress={() => router.push("/profile/security/fingerprint")}
         />
         <SecurityMenuItem
           label="Terms And Conditions"

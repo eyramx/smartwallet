@@ -1,20 +1,27 @@
-import { Tabs } from "expo-router";
-import { BarChart3, Home, Layers, User } from "lucide-react-native";
+import { useAuthenticationStatus } from "@/lib/auth";
+import { Redirect, Tabs } from "expo-router";
+import { BarChart3, Home, Layers, List, User } from "lucide-react-native";
 import React from "react";
+import { ActivityIndicator, View } from "react-native";
 
 import { HapticTab } from "@/components/haptic-tab";
 import { useTheme } from "@/contexts/ThemeContext";
 
 export default function TabLayout() {
   const { isDarkMode } = useTheme();
-  // TODO: Re-enable auth when backend is ready
-  // const { isAuthenticated, isLoading } = useAuthenticationStatus();
-  // if (isLoading) {
-  //   return <View />;
-  // }
-  // if (!isAuthenticated) {
-  //   return <Redirect href="/welcome" />;
-  // }
+  const { isAuthenticated, isLoading } = useAuthenticationStatus();
+
+  if (isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-primary">
+        <ActivityIndicator size="large" color="#00D9A3" />
+      </View>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Redirect href="/welcome" />;
+  }
 
   return (
     <Tabs
@@ -34,6 +41,13 @@ export default function TabLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color }) => <Home size={28} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="transactions"
+        options={{
+          title: "Transactions",
+          tabBarIcon: ({ color }) => <List size={28} color={color} />,
         }}
       />
       <Tabs.Screen

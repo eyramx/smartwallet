@@ -2,6 +2,8 @@ import { Button } from "@/components/Button";
 import { GoalCard } from "@/components/GoalCard";
 import { Input } from "@/components/Input";
 import { FinancialGoal, useGoal } from "@/contexts/GoalContext";
+import { usePreferences } from "@/contexts/PreferencesContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react-native";
 import React, { useState } from "react";
@@ -29,6 +31,7 @@ const GOAL_CATEGORIES = [
 export default function FinancialGoalsScreen() {
   const router = useRouter();
   const { goals, addGoal, deleteGoal, contributeToGoal } = useGoal();
+  const { preferences } = usePreferences();
   const [modalVisible, setModalVisible] = useState(false);
   const [contributeModalVisible, setContributeModalVisible] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState<FinancialGoal | null>(null);
@@ -54,7 +57,7 @@ export default function FinancialGoalsScreen() {
     setModalVisible(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name || !formData.targetAmount || !formData.category) {
       Alert.alert("Error", "Please fill in all required fields");
       return;
@@ -71,7 +74,7 @@ export default function FinancialGoalsScreen() {
       ? new Date(formData.deadline)
       : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
 
-    addGoal({
+    await addGoal({
       name: formData.name,
       targetAmount,
       deadline,
@@ -100,7 +103,7 @@ export default function FinancialGoalsScreen() {
     setContributeModalVisible(true);
   };
 
-  const handleContribute = () => {
+  const handleContribute = async () => {
     if (!selectedGoal) return;
 
     const amount = parseFloat(contributionAmount);
@@ -116,7 +119,7 @@ export default function FinancialGoalsScreen() {
       );
     }
 
-    contributeToGoal(selectedGoal.id, amount);
+    await contributeToGoal(selectedGoal.id, amount);
     setContributeModalVisible(false);
     setSelectedGoal(null);
   };
@@ -294,8 +297,18 @@ export default function FinancialGoalsScreen() {
                   {selectedGoal.name}
                 </Text>
                 <Text className="mt-2 text-sm text-text-gray">
-                  Current: ${selectedGoal.currentAmount.toFixed(0)} / $
-                  {selectedGoal.targetAmount.toFixed(0)}
+                  Current:{" "}
+                  {formatCurrency(
+                    selectedGoal.currentAmount,
+                    preferences.currency,
+                    { minimumFractionDigits: 0, maximumFractionDigits: 0 },
+                  )}{" "}
+                  /{" "}
+                  {formatCurrency(
+                    selectedGoal.targetAmount,
+                    preferences.currency,
+                    { minimumFractionDigits: 0, maximumFractionDigits: 0 },
+                  )}
                 </Text>
               </View>
             )}

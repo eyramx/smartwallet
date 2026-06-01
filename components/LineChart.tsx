@@ -1,6 +1,8 @@
 import React from "react";
 import { Text, View } from "react-native";
 
+import { usePreferences } from "@/contexts/PreferencesContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { cn } from "@/lib/utils";
 
 interface LineChartProps {
@@ -19,12 +21,30 @@ export const LineChart: React.FC<LineChartProps> = ({
   color = "#02C38E",
   className,
 }) => {
+  const { preferences } = usePreferences();
+
+  if (data.length === 0) {
+    return (
+      <View className={cn("w-full", className)}>
+        <View
+          style={{ height }}
+          className="items-center justify-center rounded-xl bg-secondary p-6 dark:bg-dark-bg"
+        >
+          <Text className="text-center text-sm text-text-gray dark:text-dark-text-secondary">
+            No data for this period.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   const maxValue = Math.max(...data.map((d) => d.value));
   const minValue = Math.min(...data.map((d) => d.value));
   const range = maxValue - minValue || 1;
 
+  const denom = Math.max(data.length - 1, 1);
   const points = data.map((item, index) => {
-    const x = (index / (data.length - 1)) * 100;
+    const x = (index / denom) * 100;
     const y = ((item.value - minValue) / range) * 100;
     return { x, y: 100 - y };
   });
@@ -34,7 +54,7 @@ export const LineChart: React.FC<LineChartProps> = ({
       {/* Chart Area */}
       <View
         style={{ height }}
-        className="relative w-full rounded-xl bg-secondary p-4"
+        className="relative w-full rounded-xl bg-secondary p-4 dark:bg-dark-bg"
       >
         {/* Grid lines */}
         {[0, 25, 50, 75, 100].map((percent) => (
@@ -101,15 +121,25 @@ export const LineChart: React.FC<LineChartProps> = ({
       {/* Value indicators */}
       <View className="mt-4 flex-row justify-between">
         <View>
-          <Text className="text-xs text-text-gray">Min</Text>
-          <Text className="text-sm font-semibold text-text-dark">
-            ${minValue.toFixed(0)}
+          <Text className="text-xs text-text-gray dark:text-dark-text-secondary">
+            Min
+          </Text>
+          <Text className="text-sm font-semibold text-text-dark dark:text-dark-text">
+            {formatCurrency(minValue, preferences.currency, {
+              maximumFractionDigits: 0,
+              minimumFractionDigits: 0,
+            })}
           </Text>
         </View>
         <View className="items-end">
-          <Text className="text-xs text-text-gray">Max</Text>
-          <Text className="text-sm font-semibold text-text-dark">
-            ${maxValue.toFixed(0)}
+          <Text className="text-xs text-text-gray dark:text-dark-text-secondary">
+            Max
+          </Text>
+          <Text className="text-sm font-semibold text-text-dark dark:text-dark-text">
+            {formatCurrency(maxValue, preferences.currency, {
+              maximumFractionDigits: 0,
+              minimumFractionDigits: 0,
+            })}
           </Text>
         </View>
       </View>

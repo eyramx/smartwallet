@@ -1,12 +1,13 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import { useUserData } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
+import React, { createContext, useContext, useMemo } from "react";
 
 export interface FinancialGoal {
   id: string;
   name: string;
   targetAmount: number;
   currentAmount: number;
-  deadline: Date;
+  deadline: Date | null;
   category: string;
   color: string;
   icon: string;
@@ -14,124 +15,141 @@ export interface FinancialGoal {
 
 interface GoalContextType {
   goals: FinancialGoal[];
-  addGoal: (goal: Omit<FinancialGoal, "id" | "currentAmount">) => void;
-  updateGoal: (id: string, updates: Partial<FinancialGoal>) => void;
-  deleteGoal: (id: string) => void;
-  contributeToGoal: (id: string, amount: number) => void;
+  loading: boolean;
+  addGoal: (goal: Omit<FinancialGoal, "id" | "currentAmount">) => Promise<void>;
+  contributeToGoal: (id: string, amount: number) => Promise<void>;
+  deleteGoal: (id: string) => Promise<void>;
 }
 
 const GoalContext = createContext<GoalContextType | undefined>(undefined);
 
-const MOCK_GOALS: FinancialGoal[] = [
-  {
-    id: "1",
-    name: "Vacation to Paris",
-    targetAmount: 5000,
-    currentAmount: 1500,
-    deadline: new Date("2026-12-31"),
-    category: "Travel",
-    color: "#FF6B6B",
-    icon: "plane",
-  },
-  {
-    id: "2",
-    name: "New Car",
-    targetAmount: 25000,
-    currentAmount: 8500,
-    deadline: new Date("2027-06-30"),
-    category: "Vehicle",
-    color: "#4ECDC4",
-    icon: "car",
-  },
-  {
-    id: "3",
-    name: "Emergency Fund",
-    targetAmount: 10000,
-    currentAmount: 6200,
-    deadline: new Date("2026-08-31"),
-    category: "Savings",
-    color: "#A8E6CF",
-    icon: "shield",
-  },
-];
-
 export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [goals, setGoals] = useState<FinancialGoal[]>(MOCK_GOALS);
+  const user = useUserData();
+  const [goalsRaw, setGoalsRaw] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
 
-  useEffect(() => {
-    loadGoals();
-  }, []);
-
-  useEffect(() => {
-    saveGoals();
-  }, [goals]);
-
-  const loadGoals = async () => {
-    try {
-      const stored = await AsyncStorage.getItem("financialGoals");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const withDates = parsed.map((g: any) => ({
-          ...g,
-          deadline: new Date(g.deadline),
-        }));
-        setGoals(withDates);
-      }
-    } catch (error) {
-      console.error("Failed to load goals:", error);
+  const fetchGoals = React.useCallback(async () => {
+    if (!user) {
+      setGoalsRaw([]);
+      setLoading(false);
+      return;
     }
-  };
 
-  const saveGoals = async () => {
-    try {
-      await AsyncStorage.setItem("financialGoals", JSON.stringify(goals));
-    } catch (error) {
-      console.error("Failed to save goals:", error);
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("financial_goals")
+      .select("id, name, target_amount, current_amount, deadline, category, color, icon")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Failed to fetch goals:", error);
+      setLoading(false);
+      return;
     }
-  };
 
-  const addGoal = (goal: Omit<FinancialGoal, "id" | "currentAmount">) => {
-    const newGoal: FinancialGoal = {
-      ...goal,
-      id: Date.now().toString(),
-      currentAmount: 0,
+    setGoalsRaw(data ?? []);
+    setLoading(false);
+  }, [user]);
+
+  React.useEffect(() => {
+    fetchGoals();
+  }, [fetchGoals]);
+
+  React.useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel(`financial-goals-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "financial_goals",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          fetchGoals();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
     };
-    setGoals((prev) => [...prev, newGoal]);
-  };
+  }, [user, fetchGoals]);
 
-  const updateGoal = (id: string, updates: Partial<FinancialGoal>) => {
-    setGoals((prev) =>
-      prev.map((g) => (g.id === id ? { ...g, ...updates } : g)),
+  const goals: FinancialGoal[] = useMemo(() => {
+    if (!goalsRaw) return [];
+    return goalsRaw.map(
+      (g: {
+        id: string;
+        name: string;
+        target_amount: string;
+        current_amount: string;
+        deadline: string;
+        category: string;
+        color: string;
+        icon: string;
+      }) => ({
+        id: g.id,
+        name: g.name,
+        targetAmount: parseFloat(g.target_amount),
+        currentAmount: parseFloat(g.current_amount),
+        deadline: g.deadline ? new Date(g.deadline) : null,
+        category: g.category,
+        color: g.color,
+        icon: g.icon,
+      }),
     );
+  }, [goalsRaw]);
+
+  const addGoal = async (goal: Omit<FinancialGoal, "id" | "currentAmount">) => {
+    if (!user) return;
+    const { error } = await supabase.from("financial_goals").insert({
+      name: goal.name,
+      target_amount: goal.targetAmount,
+      deadline: goal.deadline?.toISOString() ?? null,
+      category: goal.category,
+      color: goal.color,
+      icon: goal.icon,
+      user_id: user.id,
+    });
+    if (error) throw error;
   };
 
-  const deleteGoal = (id: string) => {
-    setGoals((prev) => prev.filter((g) => g.id !== id));
+  const contributeToGoal = async (id: string, amount: number) => {
+    const goal = goals.find((g) => g.id === id);
+    if (!goal) return;
+
+    const { error } = await supabase
+      .from("financial_goals")
+      .update({ current_amount: goal.currentAmount + amount })
+      .eq("id", id)
+      .eq("user_id", user?.id ?? "");
+    if (error) throw error;
   };
 
-  const contributeToGoal = (id: string, amount: number) => {
-    setGoals((prev) =>
-      prev.map((g) =>
-        g.id === id
-          ? {
-              ...g,
-              currentAmount: Math.min(g.currentAmount + amount, g.targetAmount),
-            }
-          : g,
-      ),
-    );
+  const deleteGoal = async (id: string) => {
+    const { error } = await supabase
+      .from("financial_goals")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user?.id ?? "");
+    if (error) throw error;
   };
 
   return (
     <GoalContext.Provider
       value={{
         goals,
+        loading,
         addGoal,
-        updateGoal,
-        deleteGoal,
         contributeToGoal,
+        deleteGoal,
       }}
     >
       {children}

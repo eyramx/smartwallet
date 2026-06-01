@@ -1,136 +1,156 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useContext, useEffect, useState } from "react";
-
-export interface Category {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-  budget?: number;
-  isCustom: boolean;
-}
+import { Category } from "@/lib/TransactionService";
+import { useUserData } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
+import * as React from "react";
 
 interface CategoryContextType {
   categories: Category[];
-  addCategory: (category: Omit<Category, "id">) => void;
-  updateCategory: (id: string, updates: Partial<Category>) => void;
-  deleteCategory: (id: string) => void;
+  loading: boolean;
   getCategoryById: (id: string) => Category | undefined;
+  addCategory: (category: Omit<Category, "id">) => Promise<void>;
+  updateCategory: (id: string, category: Partial<Category>) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
 }
 
-const CategoryContext = createContext<CategoryContextType | undefined>(
+const CategoryContext = React.createContext<CategoryContextType | undefined>(
   undefined,
 );
-
-const DEFAULT_CATEGORIES: Category[] = [
-  {
-    id: "1",
-    name: "Food",
-    icon: "utensils",
-    color: "#FF6B6B",
-    isCustom: false,
-  },
-  {
-    id: "2",
-    name: "Transport",
-    icon: "car",
-    color: "#4ECDC4",
-    isCustom: false,
-  },
-  {
-    id: "3",
-    name: "Groceries",
-    icon: "shopping-cart",
-    color: "#95E1D3",
-    isCustom: false,
-  },
-  { id: "4", name: "Rent", icon: "home", color: "#F38181", isCustom: false },
-  { id: "5", name: "Gifts", icon: "gift", color: "#AA96DA", isCustom: false },
-  {
-    id: "6",
-    name: "Medicine",
-    icon: "pill",
-    color: "#FCBAD3",
-    isCustom: false,
-  },
-  {
-    id: "7",
-    name: "Entertainment",
-    icon: "film",
-    color: "#FFE66D",
-    isCustom: false,
-  },
-  {
-    id: "8",
-    name: "Savings",
-    icon: "piggy-bank",
-    color: "#A8E6CF",
-    isCustom: false,
-  },
-];
 
 export const CategoryProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const user = useUserData();
+  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const attemptedEnsureRef = React.useRef(false);
 
-  useEffect(() => {
-    loadCategories();
+  React.useEffect(() => {
+    attemptedEnsureRef.current = false;
+  }, [user?.id]);
+
+  const mapCategoryRows = React.useCallback((rows: unknown[] | null): Category[] => {
+    return (rows ?? []).map((row: any) => ({
+      id: row.id,
+      name: row.name,
+      icon: row.icon,
+      color: row.color,
+      type: row.type,
+      budget: row.budget ?? undefined,
+      isCustom: row.isCustom ?? row.is_custom ?? true,
+    }));
   }, []);
 
-  useEffect(() => {
-    saveCategories();
-  }, [categories]);
+  const fetchCategories = React.useCallback(async () => {
+    if (!user) {
+      setCategories([]);
+      setLoading(false);
+      return;
+    }
 
-  const loadCategories = async () => {
-    try {
-      const stored = await AsyncStorage.getItem("categories");
-      if (stored) {
-        setCategories(JSON.parse(stored));
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Failed to fetch categories:", error);
+      setCategories([]);
+      setLoading(false);
+      return;
+    }
+
+    let mapped = mapCategoryRows(data ?? []);
+
+    if (mapped.length === 0 && !attemptedEnsureRef.current) {
+      attemptedEnsureRef.current = true;
+      const { error: rpcError } = await supabase.rpc("ensure_default_categories");
+      if (rpcError) {
+        console.warn("ensure_default_categories failed:", rpcError.message);
+      } else {
+        const { data: data2, error: err2 } = await supabase
+          .from("categories")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+        if (!err2) {
+          mapped = mapCategoryRows(data2 ?? []);
+        }
       }
-    } catch (error) {
-      console.error("Failed to load categories:", error);
     }
-  };
 
-  const saveCategories = async () => {
-    try {
-      await AsyncStorage.setItem("categories", JSON.stringify(categories));
-    } catch (error) {
-      console.error("Failed to save categories:", error);
-    }
-  };
+    setCategories(mapped);
+    setLoading(false);
+  }, [user, mapCategoryRows]);
 
-  const addCategory = (category: Omit<Category, "id">) => {
-    const newCategory: Category = {
-      ...category,
-      id: Date.now().toString(),
+  React.useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  React.useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`categories-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "categories",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          fetchCategories();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
     };
-    setCategories((prev) => [...prev, newCategory]);
-  };
-
-  const updateCategory = (id: string, updates: Partial<Category>) => {
-    setCategories((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...updates } : c)),
-    );
-  };
-
-  const deleteCategory = (id: string) => {
-    setCategories((prev) => prev.filter((c) => c.id !== id));
-  };
+  }, [user, fetchCategories]);
 
   const getCategoryById = (id: string) => {
-    return categories.find((c) => c.id === id);
+    return categories.find((c: Category) => c.id === id);
+  };
+
+  const addCategory = async (category: Omit<Category, "id">) => {
+    if (!user) return;
+    const { error } = await supabase.from("categories").insert({
+      ...category,
+      user_id: user.id,
+    });
+    if (error) throw error;
+  };
+
+  const updateCategory = async (id: string, category: Partial<Category>) => {
+    const { error } = await supabase
+      .from("categories")
+      .update(category)
+      .eq("id", id)
+      .eq("user_id", user?.id ?? "");
+    if (error) throw error;
+  };
+
+  const deleteCategory = async (id: string) => {
+    const { error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user?.id ?? "");
+    if (error) throw error;
   };
 
   return (
     <CategoryContext.Provider
       value={{
         categories,
+        loading,
+        getCategoryById,
         addCategory,
         updateCategory,
         deleteCategory,
-        getCategoryById,
       }}
     >
       {children}
@@ -139,9 +159,10 @@ export const CategoryProvider: React.FC<{ children: React.ReactNode }> = ({
 };
 
 export const useCategory = () => {
-  const context = useContext(CategoryContext);
+  const context = React.useContext(CategoryContext);
   if (!context) {
     throw new Error("useCategory must be used within CategoryProvider");
   }
   return context;
 };
+export type { Category };

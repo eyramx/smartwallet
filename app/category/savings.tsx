@@ -1,98 +1,151 @@
-import { BalanceCard } from "@/components/BalanceCard";
+import { useGoal } from "@/contexts/GoalContext";
+import { usePreferences } from "@/contexts/PreferencesContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { ArrowLeft, Calendar, Car, Heart, Home, Plane } from "lucide-react-native";
+import * as React from "react";
+import type { ComponentType } from "react";
 import {
-    ArrowLeft,
-    Calendar,
-    Car,
-    Heart,
-    Home,
-    Plane,
-} from "lucide-react-native";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+  ActivityIndicator,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
-interface SavingsGoalCardProps {
-  icon: React.ReactNode;
+type ShortcutIcon = ComponentType<{ size?: number; color?: string }>;
+
+const SHORTCUTS: {
   title: string;
-  onPress?: () => void;
-}
+  route: "/savings/travel" | "/savings/house" | "/savings/car" | "/savings/wedding";
+  keywords: string[];
+  Icon: ShortcutIcon;
+}[] = [
+  { title: "Travel", route: "/savings/travel", keywords: ["travel"], Icon: Plane },
+  { title: "New house", route: "/savings/house", keywords: ["house", "home"], Icon: Home },
+  { title: "Car", route: "/savings/car", keywords: ["car"], Icon: Car },
+  { title: "Wedding", route: "/savings/wedding", keywords: ["wedding"], Icon: Heart },
+];
 
-function SavingsGoalCard({ icon, title, onPress }: SavingsGoalCardProps) {
+function GoalShortcutRow({
+  title,
+  subtitle,
+  Icon,
+  onPress,
+}: {
+  title: string;
+  subtitle: string;
+  Icon: ShortcutIcon;
+  onPress: () => void;
+}) {
   return (
     <TouchableOpacity
       onPress={onPress}
-      className="bg-white rounded-3xl p-6 mb-4 flex-row items-center justify-between"
+      className="mb-4 flex-row items-center justify-between rounded-3xl bg-white p-6 dark:bg-dark-surface"
       activeOpacity={0.7}
     >
       <View className="flex-row items-center">
-        <View className="w-20 h-20 rounded-2xl bg-blue-400 items-center justify-center mr-4">
-          {icon}
+        <View className="mr-4 h-20 w-20 items-center justify-center rounded-2xl bg-primary/20 dark:bg-dark-primary/25">
+          <Icon size={40} color="#1A3B34" />
         </View>
-        <Text className="text-lg font-semibold text-text-dark">{title}</Text>
+        <View className="flex-1">
+          <Text className="text-lg font-semibold text-text-dark dark:text-dark-text">{title}</Text>
+          <Text className="mt-1 text-sm text-text-gray dark:text-dark-text-secondary">
+            {subtitle}
+          </Text>
+        </View>
       </View>
     </TouchableOpacity>
   );
 }
 
-export default function SavingsScreen() {
+export default function SavingsCategoryHubScreen() {
   const router = useRouter();
+  const { goals, loading } = useGoal();
+  const { preferences } = usePreferences();
+
+  const fmt = React.useCallback(
+    (n: number) => formatCurrency(n, preferences.currency),
+    [preferences.currency],
+  );
+
+  const totalSaved = goals.reduce((s, g) => s + g.currentAmount, 0);
+  const totalTarget = goals.reduce((s, g) => s + g.targetAmount, 0);
+
+  if (loading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-secondary dark:bg-dark-bg">
+        <ActivityIndicator size="large" color="#02C38E" />
+      </View>
+    );
+  }
 
   return (
-    <View className="flex-1 bg-primary">
+    <View className="flex-1 bg-primary dark:bg-dark-primary">
       <StatusBar style="light" />
 
-      {/* Header */}
-      <View className="pt-12 pb-6 px-6 flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between px-6 pb-6 pt-12">
         <TouchableOpacity onPress={() => router.back()}>
           <ArrowLeft size={24} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-xl font-bold text-text-dark">Savings</Text>
-        <TouchableOpacity>
-          <View className="w-10 h-10 rounded-full bg-white items-center justify-center">
-            <Calendar size={20} color="#00D9A3" />
-          </View>
+        <Text className="text-xl font-bold text-text-dark dark:text-white">Savings</Text>
+        <TouchableOpacity
+          onPress={() => router.push("/calendar")}
+          className="h-10 w-10 items-center justify-center rounded-full bg-white dark:bg-dark-surface"
+        >
+          <Calendar size={20} color="#00D9A3" />
         </TouchableOpacity>
       </View>
 
-      {/* Balance Card */}
-      <View className="px-6 mb-4">
-        <BalanceCard
-          totalBalance={7783.0}
-          totalExpense={1187.4}
-          expensePercentage={30}
-          targetAmount={20000}
-        />
+      <View className="mb-4 px-6">
+        <View className="rounded-3xl bg-secondary p-5 dark:bg-dark-surface">
+          <Text className="mb-1 text-base text-text-gray dark:text-dark-text-secondary">
+            All goals
+          </Text>
+          <Text className="text-lg font-semibold text-text-dark dark:text-dark-text">
+            Saved {fmt(totalSaved)}
+          </Text>
+          <Text className="mt-1 text-lg font-semibold text-primary dark:text-dark-primary">
+            Targets {fmt(totalTarget)}
+          </Text>
+          <Text className="mt-2 text-sm text-text-gray dark:text-dark-text-secondary">
+            {goals.length} goal{goals.length === 1 ? "" : "s"} · Open any shortcut for detail
+          </Text>
+        </View>
       </View>
 
-      {/* Savings Goals */}
-      <ScrollView className="flex-1 bg-secondary rounded-t-3xl px-6 pt-8">
-        <SavingsGoalCard
-          icon={<Plane size={40} color="#ffffff" />}
-          title="Travel"
-          onPress={() => router.push("/savings/travel")}
-        />
-        <SavingsGoalCard
-          icon={<Home size={40} color="#ffffff" />}
-          title="New House"
-          onPress={() => router.push("/savings/house")}
-        />
-        <SavingsGoalCard
-          icon={<Car size={40} color="#ffffff" />}
-          title="Car"
-          onPress={() => router.push("/savings/car")}
-        />
-        <SavingsGoalCard
-          icon={<Heart size={40} color="#ffffff" />}
-          title="Wedding"
-          onPress={() => router.push("/savings/wedding")}
-        />
+      <ScrollView className="flex-1 rounded-t-3xl bg-secondary px-6 pt-8 dark:bg-dark-bg">
+        {SHORTCUTS.map((item) => {
+          const kw = item.keywords.map((k) => k.toLowerCase());
+          const g = goals.find((goal) =>
+            kw.some((w) => goal.name.toLowerCase().includes(w)),
+          );
+          const subtitle = g
+            ? `${fmt(g.currentAmount)} of ${fmt(g.targetAmount)}`
+            : "No matching goal yet — create one in Financial goals";
 
-        {/* Add More Button */}
+          return (
+            <GoalShortcutRow
+              key={item.route}
+              title={item.title}
+              subtitle={subtitle}
+              Icon={item.Icon}
+              onPress={() => router.push(item.route)}
+            />
+          );
+        })}
+
         <View className="items-center py-8">
-          <TouchableOpacity className="bg-primary rounded-full px-12 py-4">
-            <Text className="text-white font-semibold text-base">Add More</Text>
+          <TouchableOpacity
+            className="rounded-full bg-primary px-12 py-4 dark:bg-dark-primary"
+            onPress={() => router.push("/financial-goals")}
+          >
+            <Text className="text-base font-semibold text-white">Financial goals</Text>
           </TouchableOpacity>
         </View>
+
+        <View className="h-24" />
       </ScrollView>
     </View>
   );

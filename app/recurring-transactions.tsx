@@ -1,10 +1,12 @@
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { useCategory } from "@/contexts/CategoryContext";
+import { usePreferences } from "@/contexts/PreferencesContext";
 import {
     RecurringTransaction,
     useRecurringTransaction,
 } from "@/contexts/RecurringTransactionContext";
+import { formatCurrency } from "@/lib/formatCurrency";
 import { useRouter } from "expo-router";
 import {
     ArrowLeft,
@@ -42,17 +44,19 @@ export default function RecurringTransactionsScreen() {
     deleteRecurringTransaction,
     toggleRecurringTransaction,
   } = useRecurringTransaction();
+  const { preferences } = usePreferences();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingTransaction, setEditingTransaction] =
     useState<RecurringTransaction | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState({
     description: "",
     amount: "",
-    category: "",
+    category_id: "",
     type: "expense" as "income" | "expense",
     frequency: "monthly" as "daily" | "weekly" | "monthly" | "yearly",
-    isActive: true,
+    is_active: true,
   });
 
   const handleOpenModal = (transaction?: RecurringTransaction) => {
@@ -61,28 +65,36 @@ export default function RecurringTransactionsScreen() {
       setFormData({
         description: transaction.description,
         amount: transaction.amount.toString(),
-        category: transaction.category,
+        category_id: transaction.category_id || "",
         type: transaction.type,
         frequency: transaction.frequency,
-        isActive: transaction.isActive,
+        is_active: transaction.is_active,
       });
     } else {
       setEditingTransaction(null);
       setFormData({
         description: "",
         amount: "",
-        category: "",
+        category_id: "",
         type: "expense",
         frequency: "monthly",
-        isActive: true,
+        is_active: true,
       });
     }
     setModalVisible(true);
   };
 
-  const handleSave = () => {
-    if (!formData.description || !formData.amount || !formData.category) {
+  const handleSave = async () => {
+    if (!formData.description || !formData.amount || !formData.category_id) {
       Alert.alert("Error", "Please fill in all required fields");
+      return;
+    }
+
+    const selectedCategory = categories.find(
+      (c) => c.id === formData.category_id,
+    );
+    if (!selectedCategory) {
+      Alert.alert("Error", "Invalid category selected");
       return;
     }
 
@@ -92,23 +104,36 @@ export default function RecurringTransactionsScreen() {
       return;
     }
 
-    const transactionData = {
-      description: formData.description,
-      amount,
-      category: formData.category,
-      type: formData.type,
-      frequency: formData.frequency,
-      startDate: new Date(),
-      isActive: formData.isActive,
-    };
+    setIsSaving(true);
+    try {
+      const transactionData = {
+        description: formData.description,
+        amount,
+        category_id: formData.category_id,
+        type: formData.type,
+        frequency: formData.frequency,
+        start_date: new Date().toISOString(),
+        is_active: formData.is_active,
+      };
 
-    if (editingTransaction) {
-      updateRecurringTransaction(editingTransaction.id, transactionData);
-    } else {
-      addRecurringTransaction(transactionData);
+      if (editingTransaction) {
+        await updateRecurringTransaction(
+          editingTransaction.id,
+          transactionData,
+        );
+        Alert.alert("Success", "Recurring transaction updated");
+      } else {
+        await addRecurringTransaction(transactionData);
+        Alert.alert("Success", "Recurring transaction created");
+      }
+
+      setModalVisible(false);
+    } catch (error) {
+      console.error("Save error:", error);
+      Alert.alert("Error", "Failed to save recurring transaction");
+    } finally {
+      setIsSaving(false);
     }
-
-    setModalVisible(false);
   };
 
   const handleDelete = (id: string, description: string) => {
@@ -120,7 +145,14 @@ export default function RecurringTransactionsScreen() {
         {
           text: "Delete",
           style: "destructive",
-          onPress: () => deleteRecurringTransaction(id),
+          onPress: async () => {
+            try {
+              await deleteRecurringTransaction(id);
+              Alert.alert("Success", "Recurring transaction deleted");
+            } catch {
+              Alert.alert("Error", "Failed to delete recurring transaction");
+            }
+          },
         },
       ],
     );
@@ -170,7 +202,7 @@ export default function RecurringTransactionsScreen() {
             {recurringTransactions.map((transaction) => (
               <View
                 key={transaction.id}
-                className={`rounded-2xl bg-white p-4 ${!transaction.isActive ? "opacity-50" : ""}`}
+                className={`rounded-2xl bg-white p-4 ${!transaction.is_active ? "opacity-50" : ""}`}
               >
                 <View className="mb-3 flex-row items-start justify-between">
                   <View className="flex-1">
@@ -178,7 +210,8 @@ export default function RecurringTransactionsScreen() {
                       {transaction.description}
                     </Text>
                     <Text className="mb-1 text-sm text-text-gray">
-                      {transaction.category} • Every {transaction.frequency}
+                      {transaction.category?.name || "Uncategorized"} • Every{" "}
+                      {transaction.frequency}
                     </Text>
                     <Text
                       className={`text-lg font-bold ${
@@ -187,8 +220,11 @@ export default function RecurringTransactionsScreen() {
                           : "text-primary"
                       }`}
                     >
-                      {transaction.type === "expense" ? "-" : "+"}$
-                      {transaction.amount.toFixed(2)}
+                      {transaction.type === "expense" ? "-" : "+"}
+                      {formatCurrency(
+                        transaction.amount,
+                        preferences.currency,
+                      )}
                     </Text>
                   </View>
 
@@ -196,10 +232,10 @@ export default function RecurringTransactionsScreen() {
                     <TouchableOpacity
                       onPress={() => toggleRecurringTransaction(transaction.id)}
                       className={`rounded-full p-2 ${
-                        transaction.isActive ? "bg-yellow-100" : "bg-green-100"
+                        transaction.is_active ? "bg-yellow-100" : "bg-green-100"
                       }`}
                     >
-                      {transaction.isActive ? (
+                      {transaction.is_active ? (
                         <Pause size={16} color="#F59E0B" />
                       ) : (
                         <Play size={16} color="#10B981" />
@@ -222,7 +258,7 @@ export default function RecurringTransactionsScreen() {
                   </View>
                 </View>
 
-                {!transaction.isActive && (
+                {!transaction.is_active && (
                   <View className="rounded-lg bg-yellow-100 px-3 py-2">
                     <Text className="text-xs text-yellow-800">Paused</Text>
                   </View>
@@ -325,17 +361,20 @@ export default function RecurringTransactionsScreen() {
                     <TouchableOpacity
                       key={cat.id}
                       onPress={() =>
-                        setFormData((prev) => ({ ...prev, category: cat.name }))
+                        setFormData((prev) => ({
+                          ...prev,
+                          category_id: cat.id,
+                        }))
                       }
                       className={`mr-2 rounded-full px-4 py-2 ${
-                        formData.category === cat.name
+                        formData.category_id === cat.id
                           ? "bg-primary"
                           : "bg-secondary"
                       }`}
                     >
                       <Text
                         className={
-                          formData.category === cat.name
+                          formData.category_id === cat.id
                             ? "text-white"
                             : "text-text-dark"
                         }
@@ -387,11 +426,13 @@ export default function RecurringTransactionsScreen() {
                   onPress={() => setModalVisible(false)}
                   variant="secondary"
                   className="flex-1"
+                  disabled={isSaving}
                 />
                 <Button
                   title={editingTransaction ? "Update" : "Create"}
                   onPress={handleSave}
                   className="flex-1"
+                  loading={isSaving}
                 />
               </View>
             </ScrollView>
