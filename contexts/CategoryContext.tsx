@@ -117,11 +117,48 @@ export const CategoryProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const addCategory = async (category: Omit<Category, "id">) => {
     if (!user) return;
-    const { error } = await supabase.from("categories").insert({
-      ...category,
+    const payload: any = {
       user_id: user.id,
-    });
-    if (error) throw error;
+      name: category.name,
+      icon: category.icon,
+      color: category.color,
+      type: category.type,
+    };
+    if (category.budget !== undefined) payload.budget = category.budget;
+    // Database column is `is_custom` (snake_case)
+    if ((category as any).isCustom !== undefined) payload.is_custom = (category as any).isCustom;
+    console.debug("addCategory payload:", payload);
+
+    // Insert and return the created row when possible so we can update local state immediately
+    const { data: insertedRow, error } = await supabase
+      .from("categories")
+      .insert(payload)
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      console.error("addCategory insert error:", error);
+      throw error;
+    }
+
+    console.debug("addCategory insertedRow:", insertedRow);
+
+    if (insertedRow) {
+      try {
+        const mapped = mapCategoryRows([insertedRow]);
+        setCategories((prev) => [mapped[0], ...prev]);
+        return;
+      } catch (e) {
+        console.warn("Failed to map/insert new category locally:", e);
+      }
+    }
+
+    // Fallback: refresh from server
+    try {
+      await fetchCategories();
+    } catch (e) {
+      console.warn("Failed to refresh categories after insert:", e);
+    }
   };
 
   const updateCategory = async (id: string, category: Partial<Category>) => {

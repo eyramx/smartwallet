@@ -17,6 +17,7 @@ import {
     Ticket,
     UtensilsCrossed,
 } from "lucide-react-native";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import * as React from "react";
 import {
     ActivityIndicator,
@@ -34,7 +35,7 @@ export default function CategoriesScreen() {
   const router = useRouter();
   const { transactions, loading: loadingTransactions } = useTransaction();
   const { wallets, adjustmentTotalsByWallet } = useWallet();
-  const { addCategory } = useCategory();
+  const { addCategory, categories } = useCategory();
   const [showModal, setShowModal] = React.useState(false);
   const [newCategoryName, setNewCategoryName] = React.useState("");
   const [isCreating, setIsCreating] = React.useState(false);
@@ -113,65 +114,107 @@ export default function CategoriesScreen() {
 
         {/* Categories Grid */}
         <View className="px-6 pt-6">
-          {/* Row 1 */}
-          <View className="flex-row justify-between">
-            <CategoryCard
-              icon={<UtensilsCrossed size={40} color="#ffffff" />}
-              label="Food"
-              onPress={() => router.push("/category/food")}
-            />
-            <CategoryCard
-              icon={<Bus size={40} color="#ffffff" />}
-              label="Transport"
-              onPress={() => router.push("/category/transport")}
-            />
-            <CategoryCard
-              icon={<Pill size={40} color="#ffffff" />}
-              label="Medicine"
-              onPress={() => router.push("/category/medicine")}
-            />
-          </View>
+          {categories && categories.length > 0 ? (
+            (() => {
+              const expenseCats = categories.filter((c) => c.type === "expense");
+              const items: Array<any> = [...expenseCats, { __more: true }];
+              const rows: Array<any[]> = [];
+              for (let i = 0; i < items.length; i += 3) {
+                rows.push(items.slice(i, i + 3));
+              }
+              return rows.map((row, idx) => (
+                <View key={idx} className="flex-row justify-between">
+                  {row.map((item, i) => {
+                    if (item && item.__more) {
+                      return (
+                        <CategoryCard
+                          key={`more-${i}`}
+                          icon={<Plus size={40} color="#ffffff" />}
+                          label="More"
+                          onPress={() => setShowModal(true)}
+                        />
+                      );
+                    }
+                    return (
+                      <CategoryCard
+                        key={item.id}
+                        icon={
+                          <CategoryIcon
+                            iconName={item.icon}
+                            color={item.color ?? "#ffffff"}
+                            size={40}
+                          />
+                        }
+                        label={item.name}
+                        onPress={() =>
+                          router.push(`/category/${encodeURIComponent(item.name.toLowerCase())}`)
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              ));
+            })()
+          ) : (
+            // Fallback to static layout when categories aren't loaded
+            <>
+              <View className="flex-row justify-between">
+                <CategoryCard
+                  icon={<UtensilsCrossed size={40} color="#ffffff" />}
+                  label="Food"
+                  onPress={() => router.push("/category/food")}
+                />
+                <CategoryCard
+                  icon={<Bus size={40} color="#ffffff" />}
+                  label="Transport"
+                  onPress={() => router.push("/category/transport")}
+                />
+                <CategoryCard
+                  icon={<Pill size={40} color="#ffffff" />}
+                  label="Medicine"
+                  onPress={() => router.push("/category/medicine")}
+                />
+              </View>
 
-          {/* Row 2 */}
-          <View className="flex-row justify-between">
-            <CategoryCard
-              icon={<ShoppingBag size={40} color="#ffffff" />}
-              label="Groceries"
-              onPress={() => router.push("/category/groceries")}
-            />
-            <CategoryCard
-              icon={<Key size={40} color="#ffffff" />}
-              label="Rent"
-              onPress={() => router.push("/category/rent")}
-            />
-            <CategoryCard
-              icon={<Gift size={40} color="#ffffff" />}
-              label="Gifts"
-              onPress={() => router.push("/category/gifts")}
-            />
-          </View>
+              <View className="flex-row justify-between">
+                <CategoryCard
+                  icon={<ShoppingBag size={40} color="#ffffff" />}
+                  label="Groceries"
+                  onPress={() => router.push("/category/groceries")}
+                />
+                <CategoryCard
+                  icon={<Key size={40} color="#ffffff" />}
+                  label="Rent"
+                  onPress={() => router.push("/category/rent")}
+                />
+                <CategoryCard
+                  icon={<Gift size={40} color="#ffffff" />}
+                  label="Gifts"
+                  onPress={() => router.push("/category/gifts")}
+                />
+              </View>
 
-          {/* Row 3 */}
-          <View className="flex-row justify-between">
-            <CategoryCard
-              icon={<Coins size={40} color="#ffffff" />}
-              label="Savings"
-              onPress={() => router.push("/category/savings")}
-            />
-            <CategoryCard
-              icon={<Ticket size={40} color="#ffffff" />}
-              label="Entertainment"
-              onPress={() => router.push("/category/entertainment")}
-            />
-            <CategoryCard
-              icon={<Plus size={40} color="#ffffff" />}
-              label="More"
-              onPress={() => setShowModal(true)}
-            />
-          </View>
+              <View className="flex-row justify-between">
+                <CategoryCard
+                  icon={<Coins size={40} color="#ffffff" />}
+                  label="Savings"
+                  onPress={() => router.push("/category/savings")}
+                />
+                <CategoryCard
+                  icon={<Ticket size={40} color="#ffffff" />}
+                  label="Entertainment"
+                  onPress={() => router.push("/category/entertainment")}
+                />
+                <CategoryCard
+                  icon={<Plus size={40} color="#ffffff" />}
+                  label="More"
+                  onPress={() => setShowModal(true)}
+                />
+              </View>
 
-          {/* Bottom Spacing */}
-          <View className="h-24" />
+              <View className="h-24" />
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -229,12 +272,13 @@ export default function CategoriesScreen() {
                   );
                   setShowModal(false);
                   setNewCategoryName("");
-                } catch (error) {
+                } catch (error: any) {
                   console.error("Category creation error:", error);
-                  Alert.alert(
-                    "Error",
-                    "Failed to create category. Please try again.",
-                  );
+                  const message =
+                    error?.message ??
+                    error?.error ??
+                    "Failed to create category. Please try again.";
+                  Alert.alert("Error", message);
                 } finally {
                   setIsCreating(false);
                 }
